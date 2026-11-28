@@ -288,6 +288,43 @@ export const progressPhotos = sqliteTable('progress_photos', {
   createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
 })
 
+// ── Mission: the $1M year ──────────────────────────────────────────────
+// Private by design: shifts and income live only in the database (the repo is
+// public), and /mission plus its actions check the server-side session.
+
+// Kayd's shift for a date. Drives the DoorDash blocks in the day plan.
+export const deliveryShifts = sqliteTable('delivery_shifts', {
+  date: text('date').primaryKey(),       // YYYY-MM-DD
+  start: text('start').notNull(),        // HH:MM
+  end: text('end').notNull(),            // HH:MM (earlier than start = past midnight)
+})
+
+export const incomeEntries = sqliteTable('income_entries', {
+  id: text('id').primaryKey(),
+  date: text('date').notNull(),          // YYYY-MM-DD the money landed
+  stream: text('stream').notNull(),      // 'studio' | 'ocean' | 'youtube' | 'delivery' | 'other'
+  amount: real('amount').notNull(),      // gross USD
+  note: text('note'),
+  createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
+})
+
+export const books = sqliteTable('books', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  author: text('author'),
+  kind: text('kind').notNull().default('fiction'),   // 'fiction' | 'nonfiction'
+  status: text('status').notNull().default('queued'), // 'queued' | 'reading' | 'done'
+  queueOrder: integer('queue_order').notNull().default(0),
+  startedAt: text('started_at'),
+  finishedAt: text('finished_at'),
+})
+
+export const chessRatings = sqliteTable('chess_ratings', {
+  id: text('id').primaryKey(),
+  date: text('date').notNull(),
+  rating: integer('rating').notNull(),
+})
+
 export type Habit = typeof habits.$inferSelect
 export type Task = typeof tasks.$inferSelect
 export type Reward = typeof rewards.$inferSelect
@@ -312,3 +349,7 @@ export type SleepLog = typeof sleepLogs.$inferSelect
 export type BodyweightLog = typeof bodyweightLogs.$inferSelect
 export type BenchmarkLog = typeof benchmarkLogs.$inferSelect
 export type ProgressPhoto = typeof progressPhotos.$inferSelect
+export type DeliveryShift = typeof deliveryShifts.$inferSelect
+export type IncomeEntry = typeof incomeEntries.$inferSelect
+export type Book = typeof books.$inferSelect
+export type ChessRating = typeof chessRatings.$inferSelect

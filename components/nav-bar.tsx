@@ -2,14 +2,14 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Dumbbell, Gift, CalendarClock, Settings } from 'lucide-react'
+import { LayoutDashboard, Dumbbell, Gift, Target, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const LINKS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/mission', label: 'Mission', icon: Target }, // History lives at the bottom of Mission
   { href: '/body', label: 'Body', icon: Dumbbell },
   { href: '/rewards', label: 'Rewards', icon: Gift },
-  { href: '/history', label: 'History', icon: CalendarClock },
   { href: '/settings', label: 'Settings', icon: Settings },
 ]
 

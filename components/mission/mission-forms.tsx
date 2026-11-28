@@ -1,0 +1,144 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+import { Trash2 } from 'lucide-react'
+import { addIncome, deleteIncome, saveShifts, finishBook, addBook, removeQueuedBook, logChessRating } from '@/lib/actions/mission'
+import { STREAMS, STREAM_LABEL } from '@/lib/mission'
+import { Button } from '@/components/ui/button'
+import { Input, Select } from '@/components/ui/input'
+
+export function IncomeForm({ today }: { today: string }) {
+  const [isPending, start] = useTransition()
+  const [form, setForm] = useState({ date: today, stream: 'studio', amount: '', note: '' })
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    start(async () => {
+      const res = await addIncome({ ...form, amount: Number(form.amount) })
+      if (res.ok) setForm(f => ({ ...f, amount: '', note: '' }))
+      else setError('Check the date and amount.')
+    })
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        <Select value={form.stream} onChange={e => setForm(f => ({ ...f, stream: e.target.value }))} aria-label="Stream">
+          {STREAMS.map(s => <option key={s} value={s}>{STREAM_LABEL[s]}</option>)}
+        </Select>
+        <Input type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="$ amount" required
+          value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} aria-label="Amount" />
+        <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} aria-label="Date" />
+        <Input placeholder="Note (client, app…)" value={form.note}
+          onChange={e => setForm(f => ({ ...f, note: e.target.value }))} aria-label="Note" />
+      </div>
+      <Button type="submit" size="sm" disabled={isPending || !form.amount}>
+        {isPending ? 'Saving…' : 'Log income'}
+      </Button>
+      {error && <p className="text-xs text-rose-400">{error}</p>}
+    </form>
+  )
+}
+
+export function DeleteIncomeButton({ id }: { id: string }) {
+  const [isPending, start] = useTransition()
+  return (
+    <button onClick={() => start(() => deleteIncome(id))} disabled={isPending} aria-label="Delete entry"
+      className="p-1 text-zinc-700 hover:text-rose-400 transition-colors">
+      <Trash2 size={12} />
+    </button>
+  )
+}
+
+interface ShiftRow { date: string; label: string; start: string; end: string }
+
+// Two weeks so next week can go in on Sunday. Blank both times = no shift.
+export function ShiftsEditor({ rows }: { rows: ShiftRow[] }) {
+  const [isPending, start] = useTransition()
+  const [state, setState] = useState(rows)
+  const [saved, setSaved] = useState(false)
+
+  const set = (i: number, key: 'start' | 'end', value: string) => {
+    setSaved(false)
+    setState(s => s.map((r, j) => (j === i ? { ...r, [key]: value } : r)))
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="divide-y divide-zinc-800/60">
+        {state.map((r, i) => (
+          <div key={r.date} className="flex items-center gap-2 py-1.5">
+            <span className="w-24 shrink-0 text-xs text-zinc-400">{r.label}</span>
+            <Input type="time" value={r.start} onChange={e => set(i, 'start', e.target.value)} className="h-8 text-xs" aria-label={`${r.label} start`} />
+            <span className="text-zinc-700">–</span>
+            <Input type="time" value={r.end} onChange={e => set(i, 'end', e.target.value)} className="h-8 text-xs" aria-label={`${r.label} end`} />
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <Button size="sm" disabled={isPending}
+          onClick={() => start(async () => { await saveShifts(state); setSaved(true) })}>
+          {isPending ? 'Saving…' : 'Save shifts'}
+        </Button>
+        {saved && <span className="text-xs text-emerald-400">Saved. Driving blocks are on the plan.</span>}
+      </div>
+    </div>
+  )
+}
+
+export function FinishBookButton() {
+  const [isPending, start] = useTransition()
+  const [confirm, setConfirm] = useState(false)
+  return (
+    <Button size="sm" variant={confirm ? 'gold' : 'outline'} disabled={isPending}
+      onClick={() => (confirm ? start(async () => { await finishBook(); setConfirm(false) }) : setConfirm(true))}>
+      {isPending ? 'Saving…' : confirm ? 'Finished it? Tap again' : 'Finished → next book'}
+    </Button>
+  )
+}
+
+export function AddBookForm() {
+  const [isPending, start] = useTransition()
+  const [form, setForm] = useState({ title: '', author: '', kind: 'fiction' })
+  return (
+    <form className="grid grid-cols-2 gap-2" onSubmit={e => {
+      e.preventDefault()
+      start(async () => { const r = await addBook(form); if (r.ok) setForm({ title: '', author: '', kind: form.kind }) })
+    }}>
+      <Input placeholder="Title" required value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} aria-label="Book title" />
+      <Input placeholder="Author" value={form.author} onChange={e => setForm(f => ({ ...f, author: e.target.value }))} aria-label="Author" />
+      <Select value={form.kind} onChange={e => setForm(f => ({ ...f, kind: e.target.value }))} aria-label="Kind">
+        <option value="fiction">Fiction</option>
+        <option value="nonfiction">Nonfiction</option>
+      </Select>
+      <Button type="submit" size="sm" variant="outline" disabled={isPending || !form.title.trim()}>Add to queue</Button>
+    </form>
+  )
+}
+
+export function RemoveBookButton({ id }: { id: string }) {
+  const [isPending, start] = useTransition()
+  return (
+    <button onClick={() => start(() => removeQueuedBook(id))} disabled={isPending} aria-label="Remove from queue"
+      className="p-1 text-zinc-700 hover:text-rose-400 transition-colors">
+      <Trash2 size={11} />
+    </button>
+  )
+}
+
+export function ChessForm() {
+  const [isPending, start] = useTransition()
+  const [rating, setRating] = useState('')
+  return (
+    <form className="flex gap-2" onSubmit={e => {
+      e.preventDefault()
+      start(async () => { const r = await logChessRating(Number(rating)); if (r.ok) setRating('') })
+    }}>
+      <Input type="number" inputMode="numeric" min={100} max={3500} placeholder="Rapid rating today" required
+        value={rating} onChange={e => setRating(e.target.value)} className="flex-1" aria-label="Chess rating" />
+      <Button type="submit" size="sm" disabled={isPending || !rating}>Log</Button>
+    </form>
+  )
+}

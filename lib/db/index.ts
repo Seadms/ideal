@@ -267,6 +267,34 @@ async function doInitDb() {
       image_data TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
+    `CREATE TABLE IF NOT EXISTS delivery_shifts (
+      date TEXT PRIMARY KEY,
+      start TEXT NOT NULL,
+      end TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS income_entries (
+      id TEXT PRIMARY KEY,
+      date TEXT NOT NULL,
+      stream TEXT NOT NULL,
+      amount REAL NOT NULL,
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE TABLE IF NOT EXISTS books (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      author TEXT,
+      kind TEXT NOT NULL DEFAULT 'fiction',
+      status TEXT NOT NULL DEFAULT 'queued',
+      queue_order INTEGER NOT NULL DEFAULT 0,
+      started_at TEXT,
+      finished_at TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS chess_ratings (
+      id TEXT PRIMARY KEY,
+      date TEXT NOT NULL,
+      rating INTEGER NOT NULL
+    )`,
   ], 'write')
 
   const migrations = [
@@ -323,6 +351,10 @@ async function doInitDb() {
     `UPDATE habits SET description = 'About 15–18 min: roller pass, mobility, home hip thrusts & pelvic floor. Checklist on the Body page' WHERE title = 'Mobility routine'`,
     // Sex optimization active as a daily home habit alongside the split.
     `UPDATE habits SET is_active = 1 WHERE LOWER(title) LIKE '%sex%'`,
+    // 2026-11-28: the $1M year. New split, book a week, AIO retired.
+    `UPDATE habits SET description = 'Push / Pull / Legs / Upper + Posture. Mon, Tue, Thu, Fri — the plan on Home sets the time' WHERE title = 'Hit gym split'`,
+    `UPDATE habits SET title = 'Read 45 min — book of the week', description = 'One book a week. Current book is on the Mission tab' WHERE title = 'Read for 20 min'`,
+    `UPDATE bonus_task_pool SET title = 'Post a Little Ocean Reel' WHERE LOWER(title) LIKE '%aio%'`,
   ]
   for (const stmt of migrations) {
     try { await client.execute(stmt) } catch { /* column already exists */ }
@@ -359,6 +391,58 @@ async function doInitDb() {
     'Same time every day. Timer on, eyes closed, follow the breath. Mind wanders, come back — that IS the rep',
     7, 'self-care',
   )
+  // The $1M year. Money work is 6/week (Sunday is the review), so it doesn't
+  // gate the daily streak; chess does — 30 minutes is always findable.
+  await seedHabitIfMissing(
+    'Money work: 3 hours',
+    'Studio outreach hour + the day\'s deep block. The plan on Home says exactly what',
+    6, 'productivity',
+  )
+  await seedHabitIfMissing(
+    'Chess: puzzles + 1 game',
+    '20 min puzzles, one 15|10 rapid game, review it if you lost. Before every move: what did they just attack?',
+    7, 'growth',
+  )
+  await seedBooksIfEmpty()
+}
+
+// ── Seed: book-a-week queue ──────────────────────────────────────────────────
+// Alternates a page-turner with a book that pays for itself. Business picks are
+// aimed at the current bottleneck (pricing and selling the studio) first. Full
+// reasoning: ~/projects/daniel-books/fun-reading/context/book-a-week.md.
+async function seedBooksIfEmpty() {
+  const rows = await client.execute('SELECT id FROM books LIMIT 1')
+  if (rows.rows.length > 0) return
+  const queue: [string, string, 'fiction' | 'nonfiction'][] = [
+    ['Project Hail Mary', 'Andy Weir', 'fiction'],
+    ['$100M Offers', 'Alex Hormozi', 'nonfiction'],
+    ['Ender\'s Game', 'Orson Scott Card', 'fiction'],
+    ['The Psychology of Money', 'Morgan Housel', 'nonfiction'],
+    ['Dark Matter', 'Blake Crouch', 'fiction'],
+    ['Never Split the Difference', 'Chris Voss', 'nonfiction'],
+    ['The Martian', 'Andy Weir', 'fiction'],
+    ['$100M Leads', 'Alex Hormozi', 'nonfiction'],
+    ['Red Rising', 'Pierce Brown', 'fiction'],
+    ['Deep Work', 'Cal Newport', 'nonfiction'],
+    ['Flowers for Algernon', 'Daniel Keyes', 'fiction'],
+    ['The Almanack of Naval Ravikant', 'Eric Jorgenson', 'nonfiction'],
+    ['Recursion', 'Blake Crouch', 'fiction'],
+    ['Zero to One', 'Peter Thiel', 'nonfiction'],
+    ['Fahrenheit 451', 'Ray Bradbury', 'fiction'],
+    ['Thinking in Bets', 'Annie Duke', 'nonfiction'],
+  ]
+  for (let i = 0; i < queue.length; i++) {
+    const [title, author, kind] = queue[i]
+    await client.execute({
+      sql: `INSERT INTO books (id, title, author, kind, status, queue_order, started_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      args: [randomUUID(), title, author, kind, i === 0 ? 'reading' : 'queued', i + 1, i === 0 ? todayDateString() : null],
+    })
+  }
+}
+
+function todayDateString() {
+  return new Date().toISOString().slice(0, 10)
 }
 
 // ── Seed: Daily fitness habits ────────────────────────────────────────────────
@@ -384,23 +468,22 @@ async function seedHabitIfMissing(
   })
 }
 
-// ── Seed: Aesthetics & Sex Optimization Split — 4-Day Body-Part ────
-// Four dedicated training days: Chest Day, Back Day, Arm Day, Leg Day.
-// Machine-first lower body; bench reserved for chest/back; machine shoulder press.
-// Glute drive & pelvic floor work anchored daily at home via mobility routine.
-//
-// Equipment & Optimization rules (Daniel): bench is for chest and back only;
-// leg days are all machines (leg press, hack squat, extensions, curls);
-// shoulder pressing is on machine, never dumbbells. Smith RDL handles posterior
-// chain hamstring and glute drive on leg day (non-negotiable carryover to bed).
-// Zone 2 cardio closes the leg session for vascular health and stamina.
+// ── Seed: Push / Pull / Legs / Upper + Posture — 4-Day Gym Split ──────────
+// Daniel's own split (sent 2026-11-28 as screenshots). Machine-first: Smith for
+// the presses, leg press and hack squat for legs, cables for arms and delts.
+// Day 4 is posture work — face pulls, pull-aparts, wall slides, anti-extension
+// core, carries — because a lean frame reads better standing tall.
+// Hip thrusts and pelvic-floor work stay daily at home in the mobility routine.
+// Gym days are Mon, Tue, Thu, Fri (lib/plan.ts GYM_DOWS). Every day ends with
+// 30 min zone 2. Rest times are part of the target text; the warm-up is logged
+// as a 5–10 min cardio entry so it shows first.
 //
 // One-time replacement: bumping SPLIT_MARKER triggers a one-time swap of any older
 // split for this one. Existing exercise_logs (workout history) are preserved.
 // Progression rule for every lift: at the TOP of the rep range with clean form,
 // add weight next session (smallest jump available), then work back up the range.
 
-const SPLIT_MARKER = 'Leg Day — Quads / Hams / Hip Drive'
+const SPLIT_MARKER = 'Day 1 — Push'
 
 async function seedSplitIfNeeded() {
   const rows = await client.execute('SELECT id, name FROM split_days')
@@ -413,50 +496,66 @@ async function seedSplitIfNeeded() {
     await client.execute('DELETE FROM split_days')
   }
 
+  const ZONE2 = { name: 'Zone 2 Cardio', sets: 1, reps: 30, weight: 0, type: 'cardio',
+    target: '30 min · incline treadmill 3.5–4 mph at 8–12% · HR 120–140 · talk in short sentences, not sing · rails loose · bike or elliptical at the same HR is fine' }
+
   type Ex = { name: string; sets: number; reps: number; weight: number; type?: string; target?: string }
   const days: { name: string; order: number; exercises: Ex[] }[] = [
     {
-      name: 'Chest Day — Upper Chest & Delts', order: 1,
+      name: 'Day 1 — Push', order: 1,
       exercises: [
-        { name: 'Incline Barbell Bench Press',            sets: 4, reps: 8,  weight: 0, target: '4 × 6–10 · ★ upper chest shelf — the visual anchor of a lean torso' },
-        { name: 'Flat Dumbbell Press',                    sets: 4, reps: 10, weight: 0, target: '4 × 8–12 · chest thickness · full stretch at bottom, press without clashing bells' },
-        { name: 'Machine Shoulder Press',                 sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · front delts · seat set so handles start at chin height · machine only' },
-        { name: 'Cable Fly / Pec Deck',                   sets: 3, reps: 12, weight: 0, target: '3 × 12–15 · chest isolation · constant tension, hard squeeze at peak contraction' },
-        { name: 'Cable Lateral Raises',                   sets: 4, reps: 15, weight: 0, target: '4 × 12–20 · ★ shoulder width — go light, lead with elbows, no torso swing' },
+        { name: 'Warm-up', sets: 1, reps: 10, weight: 0, type: 'cardio', target: 'Treadmill 5 min, mobility circuit, then Smith incline at 50% and 75%' },
+        { name: 'Smith Machine Incline Press',     sets: 4, reps: 8,  weight: 0, target: '4 × 6–10 · rest 90s · ★ upper chest' },
+        { name: 'Chest Press Machine',             sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · rest 90s' },
+        { name: 'Pec Deck',                        sets: 3, reps: 12, weight: 0, target: '3 × 10–15 · rest 60s · stretch, then squeeze' },
+        { name: 'Shoulder Press Machine',          sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · rest 60s' },
+        { name: 'Cable Lateral Raise',             sets: 3, reps: 15, weight: 0, target: '3 × 12–20 · rest 60s · ★ shoulder width, no swinging' },
+        { name: 'Rope Tricep Pushdown',            sets: 3, reps: 12, weight: 0, target: '3 × 10–15 · rest 60s' },
+        { name: 'Overhead Cable Tricep Extension', sets: 3, reps: 12, weight: 0, target: '3 × 10–15 · rest 60s · long head = arm size' },
+        ZONE2,
       ],
     },
     {
-      name: 'Back Day — Lat Width & Thickness', order: 2,
+      name: 'Day 2 — Pull', order: 2,
       exercises: [
-        { name: 'Weighted Pull-ups / Lat Pulldown',       sets: 4, reps: 8,  weight: 0, target: '4 × 6–10 · ★ V-taper width anchor · drive elbows straight down into back pockets' },
-        { name: 'Chest-Supported Row',                    sets: 4, reps: 10, weight: 0, target: '4 × 8–12 · ★ upper back thickness · mid-traps and rhomboids, zero lower back fatigue' },
-        { name: 'Wide-Grip Lat Pulldown',                 sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · lat flare · full stretch at top, pull smoothly to collarbone' },
-        { name: 'Seated Cable Row',                       sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · mid-back density · 1s squeeze on shoulder blades at peak contraction' },
-        { name: 'Reverse Pec Deck / Face Pulls',          sets: 4, reps: 16, weight: 0, target: '4 × 15–20 · rear delts + posture · pull apart, high elbows, external rotation' },
+        { name: 'Warm-up', sets: 1, reps: 10, weight: 0, type: 'cardio', target: 'Treadmill 5 min, mobility, light lat pulldown ramp' },
+        { name: 'Lat Pulldown',                    sets: 4, reps: 10, weight: 0, target: '4 × 8–12 · rest 90s · ★ back width' },
+        { name: 'Chest-Supported Row Machine',     sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · rest 90s' },
+        { name: 'Seated Cable Row',                sets: 3, reps: 12, weight: 0, target: '3 × 10–15 · rest 60s' },
+        { name: 'Face Pull',                       sets: 4, reps: 18, weight: 0, target: '4 × 15–20 · rest 60s · rear delts + posture' },
+        { name: 'Rear Delt Machine',               sets: 3, reps: 15, weight: 0, target: '3 × 12–20 · rest 60s · light, high reps' },
+        { name: 'Cable Curl',                      sets: 3, reps: 12, weight: 0, target: '3 × 10–15 · rest 60s' },
+        { name: 'Rope Hammer Curl',                sets: 3, reps: 12, weight: 0, target: '3 × 10–15 · rest 60s' },
+        ZONE2,
       ],
     },
     {
-      name: 'Arm Day — Biceps, Triceps & Shoulders', order: 3,
+      name: 'Day 3 — Legs', order: 3,
       exercises: [
-        { name: 'Overhead Cable Triceps Extension',       sets: 4, reps: 12, weight: 0, target: '4 × 10–15 · ★ triceps long head — provides 2/3 of upper arm mass and side profile' },
-        { name: 'Machine Preacher Curl',                  sets: 4, reps: 10, weight: 0, target: '4 × 8–12 · ★ biceps under stretch · full extension at bottom, strict curl without lifting off pad' },
-        { name: 'Cable Hammer Curls',                     sets: 4, reps: 12, weight: 0, target: '4 × 10–15 · ★ brachialis & forearms · pushes biceps upward, adds width from front' },
-        { name: 'Rope Pushdown',                          sets: 3, reps: 12, weight: 0, target: '3 × 10–15 · lateral triceps head · lock out and flare rope outward at the bottom' },
-        { name: 'Incline Dumbbell Curl / Cable Bicep Curl', sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · supinated peak contraction · rotate pinky up for maximum peak contraction' },
-        { name: 'Cable Lateral Raises',                   sets: 4, reps: 15, weight: 0, target: '4 × 12–20 · ★ 2nd weekly hit for side delts · high frequency builds capped 3D shoulders' },
+        { name: 'Warm-up', sets: 1, reps: 10, weight: 0, type: 'cardio', target: 'Bike 5 min, full mobility circuit, 2 ramp-up sets on leg press' },
+        { name: 'Leg Press',                       sets: 4, reps: 12, weight: 0, target: '4 × 10–15 · ★ full depth, controlled' },
+        { name: 'Hack Squat Machine',              sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · if your location has one' },
+        { name: 'Leg Extension',                   sets: 3, reps: 13, weight: 0, target: '3 × 12–15 · squeeze at the top' },
+        { name: 'Leg Curl',                        sets: 3, reps: 12, weight: 0, target: '3 × 10–15' },
+        { name: 'Hip Abduction',                   sets: 3, reps: 18, weight: 0, target: '3 × 15–20' },
+        { name: 'Standing Calf Raise',             sets: 4, reps: 15, weight: 0, target: '4 × 12–20 · pause at the bottom' },
+        { name: 'Tibialis Raise',                  sets: 3, reps: 20, weight: 0, target: '3 × 20' },
+        ZONE2,
       ],
     },
     {
-      name: 'Leg Day — Quads / Hams / Hip Drive', order: 4,
+      name: 'Day 4 — Upper + Posture', order: 4,
       exercises: [
-        { name: 'Leg Press',                              sets: 4, reps: 10, weight: 0, target: '4 × 8–12 · ★ heavy compound driver · feet mid-platform, deep knee bend, control descent' },
-        { name: 'Hack Squat',                             sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · quad sweep builder · deep knee flexion without spinal compression' },
-        { name: 'Smith Machine RDL',                      sets: 4, reps: 10, weight: 0, target: '4 × 8–12 · ★ glutes & hip drive · non-negotiable for posterior chain power & bedroom stamina · deep hinge, bar skims shins' },
-        { name: 'Leg Extension',                          sets: 3, reps: 12, weight: 0, target: '3 × 12–15 · ★ quad teardrop detail · 1s pause at lockout, controlled 3s negative' },
-        { name: 'Lying / Seated Leg Curl',                sets: 3, reps: 12, weight: 0, target: '3 × 10–15 · hamstring knee flexion · hips glued to pad, squeeze heels to glutes' },
-        { name: 'Standing Calf Raise Machine',            sets: 4, reps: 15, weight: 0, target: '4 × 12–20 · calves · deep heel drop, 1s pause at bottom, rise onto big toes' },
-        { name: 'Cable Crunch',                           sets: 4, reps: 12, weight: 0, target: '4 × 10–15 · ★ loaded core & pelvic control · intra-abdominal pressure & pelvic tilt stability' },
-        { name: 'Zone 2 Cardio',                          sets: 1, reps: 25, weight: 0, type: 'cardio', target: '25 min · conversational pace · vascular health, nitric oxide & bedroom stamina' },
+        { name: 'Warm-up', sets: 1, reps: 10, weight: 0, type: 'cardio', target: 'Treadmill 5 min, mobility, band pull-aparts as the ramp' },
+        { name: 'Smith Machine Shoulder Press',    sets: 3, reps: 10, weight: 0, target: '3 × 8–12 · rest 90s' },
+        { name: 'Cable Row to Sternum (high)',     sets: 3, reps: 12, weight: 0, target: '3 × 12 · rest 60s' },
+        { name: 'Face Pull',                       sets: 4, reps: 20, weight: 0, target: '4 × 20 · rest 60s' },
+        { name: 'Band Pull-Apart',                 sets: 3, reps: 20, weight: 0, target: '3 × 20 · rest 45s' },
+        { name: 'Wall Slide',                      sets: 3, reps: 10, weight: 0, target: '3 × 10 · rest 45s' },
+        { name: 'Dead Bug',                        sets: 3, reps: 10, weight: 0, target: '3 × 10 per side · rest 45s' },
+        { name: 'Plank',                           sets: 3, reps: 45, weight: 0, type: 'hold', target: '3 × 45 sec · rest 45s' },
+        { name: 'Loaded Carry',                    sets: 3, reps: 40, weight: 0, target: '3 × 40 yards · rest 60s · trap bar or two plates' },
+        ZONE2,
       ],
     },
   ]

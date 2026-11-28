@@ -18,7 +18,7 @@ import { DashboardActions } from '@/components/dashboard/dashboard-actions'
 import { ClearCompletedButton } from '@/components/dashboard/clear-completed-button'
 import { StreakAtRisk } from '@/components/dashboard/streak-at-risk'
 import { ScheduledSection } from '@/components/dashboard/scheduled-section'
-import { TodaySchedule, TodayScheduleSkeleton } from '@/components/dashboard/today-schedule'
+import { DayPlan, DayPlanSkeleton } from '@/components/dashboard/day-plan'
 import { WeekStrip } from '@/components/dashboard/week-strip'
 import { SleepCard } from '@/components/dashboard/sleep-card'
 
@@ -128,6 +128,11 @@ async function DashboardContent() {
 
   return (
     <div className="space-y-6">
+      {/* The day, time-blocked: calendar + Kayd's shift + the template (lib/plan.ts) */}
+      <Suspense fallback={<DayPlanSkeleton />}>
+        <DayPlan />
+      </Suspense>
+
       <StatsHeader
         stats={stats}
         todayAlreadyActive={todayAlreadyActive}
@@ -153,11 +158,6 @@ async function DashboardContent() {
           <p className="text-sm font-medium text-emerald-400">Perfect day ✓ — every daily habit done</p>
         </div>
       )}
-
-      {/* Today's schedule — calendar events + Canvas deadlines */}
-      <Suspense fallback={<TodayScheduleSkeleton />}>
-        <TodaySchedule />
-      </Suspense>
 
       {/* Habits */}
       <section>

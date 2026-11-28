@@ -1,0 +1,132 @@
+import { Fragment } from 'react'
+import Link from 'next/link'
+import { asc, eq } from 'drizzle-orm'
+import { db } from '@/lib/db'
+import { deliveryShifts, splitDays } from '@/lib/db/schema'
+import { getCalendarEvents, calendarConfigured } from '@/lib/calendar'
+import { isUnlocked } from '@/lib/auth'
+import { buildDay, clock, GYM_DOWS, toMinutes, type Area } from '@/lib/plan'
+import { todayString, todayDow, hmInAppTz, cn } from '@/lib/utils'
+
+const DOT: Record<Area, string> = {
+  fixed: 'bg-sky-400',
+  drive: 'bg-amber-400',
+  money: 'bg-emerald-400',
+  body: 'bg-rose-400',
+  mind: 'bg-violet-400',
+  home: 'bg-teal-400',
+  self: 'bg-zinc-500',
+}
+
+// Server component: today, fully time-blocked. Calendar events and Kayd's
+// shift go in first; lib/plan.ts fills the rest. Shift data is private, so it
+// is only read for a real session.
+export async function DayPlan() {
+  const today = todayString()
+  const dow = todayDow()
+  const unlocked = await isUnlocked()
+
+  const [days, shiftRows] = await Promise.all([
+    db.select().from(splitDays).orderBy(asc(splitDays.dayOrder)),
+    unlocked ? db.select().from(deliveryShifts).where(eq(deliveryShifts.date, today)) : [],
+  ])
+
+  const gi = GYM_DOWS.indexOf(dow)
+  const gymDay = gi >= 0 ? (days[gi]?.name ?? `Day ${gi + 1}`) : null
+
+  let busy: { start: number; end: number; title: string }[] = []
+  if (calendarConfigured()) {
+    try {
+      const now = new Date()
+      const events = await getCalendarEvents(new Date(now.getTime() - 24 * 3600_000), new Date(now.getTime() + 24 * 3600_000))
+      busy = events
+        .filter(e => e.dayKey === today && !e.allDay && e.end)
+        .map(e => {
+          const start = toMinutes(hmInAppTz(e.start))
+          const end = toMinutes(hmInAppTz(e.end!))
+          return { start, end: end > start ? end : 24 * 60, title: e.title } // past midnight = rest of day
+        })
+    } catch {
+      // Calendar down: plan the day without it rather than show nothing.
+    }
+  }
+
+  const shift = shiftRows[0] ? { start: toMinutes(shiftRows[0].start), end: toMinutes(shiftRows[0].end) } : null
+  const { blocks, skipped } = buildDay({ dow, busy, shift, gymDay })
+  const nowMin = toMinutes(hmInAppTz(new Date()))
+  // Between blocks, a red rule marks "now" so the next thing is obvious.
+  const inBlock = blocks.some(b => b.start <= nowMin && nowMin < b.end)
+  const ruleAt = inBlock ? -1 : blocks.findIndex(b => b.start > nowMin)
+  const nowRule = (
+    <li aria-label="current time" className="flex items-center gap-2 px-2 py-1">
+      <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+      <span className="h-px flex-1 bg-red-400/40" />
+      <span className="text-[10px] font-medium tabular-nums text-red-400/80">{clock(nowMin)}</span>
+    </li>
+  )
+
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-3">
+        <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Today&apos;s plan</h2>
+        <Link href="/mission" className="text-[11px] text-zinc-600 hover:text-zinc-400 transition-colors">
+          {shift ? `Kayd ${clock(shift.start)}–${clock(shift.end)}` : 'No shift today · set shifts'}
+        </Link>
+      </div>
+      <ol className="rounded-xl border border-zinc-900 bg-zinc-900/30 px-3 py-2">
+        {blocks.map((b, i) => {
+          const marker = b.start === b.end
+          const past = b.end <= nowMin && !marker
+          const current = b.start <= nowMin && nowMin < b.end
+          return (
+            <Fragment key={`${b.title}-${b.start}-${i}`}>
+            {i === ruleAt && nowRule}
+            <li
+              className={cn(
+                'flex gap-3 rounded-lg px-2 py-2',
+                current && 'bg-zinc-800/60 ring-1 ring-zinc-700',
+                past && 'opacity-40',
+              )}
+            >
+              <span className="w-[4.5rem] shrink-0 pt-0.5 text-right text-[11px] leading-tight tabular-nums text-zinc-500">
+                {clock(b.start)}
+                {!marker && <span className="block text-zinc-700">{clock(b.end)}</span>}
+              </span>
+              <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', DOT[b.area])} />
+              <div className="min-w-0">
+                <p className={cn('text-sm', current ? 'font-semibold text-zinc-100' : 'text-zinc-200')}>
+                  {b.title}
+                  {current && <span className="ml-2 text-[10px] font-medium uppercase tracking-wider text-red-400">now</span>}
+                </p>
+                {b.detail && !past && (
+                  <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{b.detail}</p>
+                )}
+              </div>
+            </li>
+            </Fragment>
+          )
+        })}
+      </ol>
+      {skipped.length > 0 && (
+        <p className="mt-2 text-xs text-zinc-600">No room today: {skipped.join(', ')}.</p>
+      )}
+    </section>
+  )
+}
+
+export function DayPlanSkeleton() {
+  return (
+    <section>
+      <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Today&apos;s plan</h2>
+      <div className="rounded-xl border border-zinc-900 bg-zinc-900/30 px-4 py-3 space-y-3">
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className="flex items-center gap-3 animate-pulse">
+            <span className="h-3 w-16 rounded bg-zinc-800/80" />
+            <span className="h-2 w-2 rounded-full bg-zinc-800/80" />
+            <span className="h-3 flex-1 max-w-[60%] rounded bg-zinc-800/80" />
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
