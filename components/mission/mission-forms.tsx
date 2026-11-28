@@ -30,9 +30,11 @@ export function IncomeForm({ today }: { today: string }) {
         </Select>
         <Input type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="$ amount" required
           value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} aria-label="Amount" />
-        <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} aria-label="Date" />
+        {/* Full rows: iOS Safari sizes date inputs to their text, so a half-width
+            date box would spill into its neighbour (globals.css fixes it too). */}
+        <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} aria-label="Date" className="col-span-2" />
         <Input placeholder="Note (client, app…)" value={form.note}
-          onChange={e => setForm(f => ({ ...f, note: e.target.value }))} aria-label="Note" />
+          onChange={e => setForm(f => ({ ...f, note: e.target.value }))} aria-label="Note" className="col-span-2" />
       </div>
       <Button type="submit" size="sm" disabled={isPending || !form.amount}>
         {isPending ? 'Saving…' : 'Log income'}

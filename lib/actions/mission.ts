@@ -4,17 +4,17 @@ import { revalidatePath } from 'next/cache'
 import { randomUUID } from 'crypto'
 import { and, asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { books, chessRatings, deliveryShifts, incomeEntries } from '@/lib/db/schema'
+import { books, chessRatings, incomeEntries } from '@/lib/db/schema'
 import { isUnlocked } from '@/lib/auth'
 import { todayString } from '@/lib/utils'
 import { STREAMS, type Stream } from '@/lib/mission'
+import { writeShifts, type ShiftInput } from '@/lib/mission-store'
 
 // Every action here writes private data (money, Kayd's schedule), and server
 // actions are public endpoints — so each one checks the real session cookie,
 // not the client-side lock screen.
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
-const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
 
 async function guard() {
   if (!(await isUnlocked())) throw new Error('Locked')
@@ -45,18 +45,9 @@ export async function deleteIncome(id: string) {
   touch()
 }
 
-// One row per date. Both times set = that day's shift; either blank = no shift.
-export async function saveShifts(entries: { date: string; start: string; end: string }[]) {
+export async function saveShifts(entries: ShiftInput[]) {
   await guard()
-  for (const e of entries.slice(0, 14)) {
-    if (!DATE.test(e.date)) continue
-    if (HHMM.test(e.start) && HHMM.test(e.end)) {
-      await db.insert(deliveryShifts).values({ date: e.date, start: e.start, end: e.end })
-        .onConflictDoUpdate({ target: deliveryShifts.date, set: { start: e.start, end: e.end } })
-    } else {
-      await db.delete(deliveryShifts).where(eq(deliveryShifts.date, e.date))
-    }
-  }
+  await writeShifts(entries.slice(0, 14))
   touch()
   return { ok: true }
 }

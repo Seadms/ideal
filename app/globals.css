@@ -26,27 +26,11 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
-/* Subtle scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #3f3f46;
-  border-radius: 999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #52525b;
-}
-
-/* Hide the scrollbar on horizontally scrolling nav pills */
-.scrollbar-none {
+/* No visible scrollbars anywhere (Daniel's call). Scrolling still works. */
+* {
   scrollbar-width: none;
 }
-.scrollbar-none::-webkit-scrollbar {
+*::-webkit-scrollbar {
   display: none;
 }
 
@@ -109,4 +93,19 @@ body {
 /* Date input dark styling */
 input[type="date"]::-webkit-calendar-picker-indicator {
   filter: invert(0.5);
+}
+
+/* iOS Safari sizes date/time inputs to their text ("Nov 28, 2026") and ignores
+   width: 100%, so they spill into the next grid cell. Let them shrink like any
+   other input; min-height keeps an empty one from collapsing. */
+input[type="date"],
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  min-height: 2.375rem;
+  text-align: left;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
 }
