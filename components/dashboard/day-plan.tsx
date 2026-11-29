@@ -1,8 +1,9 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
+import { ChevronDown } from 'lucide-react'
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { deliveryShifts, splitDays } from '@/lib/db/schema'
+import { deliveryShifts, splitDays, splitExercises } from '@/lib/db/schema'
 import { getCalendarEvents, calendarConfigured } from '@/lib/calendar'
 import { isUnlocked } from '@/lib/auth'
 import { buildDay, clock, GYM_DOWS, toMinutes, type Area } from '@/lib/plan'
@@ -33,6 +34,9 @@ export async function DayPlan() {
 
   const gi = GYM_DOWS.indexOf(dow)
   const gymDay = gi >= 0 ? (days[gi]?.name ?? `Day ${gi + 1}`) : null
+  const exercises = gi >= 0 && days[gi]
+    ? await db.select().from(splitExercises).where(eq(splitExercises.splitDayId, days[gi].id)).orderBy(asc(splitExercises.exerciseOrder))
+    : []
 
   let busy: { start: number; end: number; title: string }[] = []
   if (calendarConfigured()) {
@@ -53,6 +57,15 @@ export async function DayPlan() {
 
   const shift = shiftRows[0] ? { start: toMinutes(shiftRows[0].start), end: toMinutes(shiftRows[0].end) } : null
   const { blocks, skipped } = buildDay({ dow, busy, shift, gymDay })
+  // Gym block: the day's actual exercises from the split on Body.
+  const gym = blocks.find(b => b.area === 'body' && b.title.startsWith('Gym'))
+  if (gym && exercises.length) {
+    gym.steps = [
+      ...(gym.steps ?? []),
+      ...exercises.map(e => (e.target ? `${e.name} — ${e.target}` : e.name)),
+      'Log your sets on Body.',
+    ]
+  }
   const nowMin = toMinutes(hmInAppTz(new Date()))
   // Between blocks, a red rule marks "now" so the next thing is obvious.
   const inBlock = blocks.some(b => b.start <= nowMin && nowMin < b.end)
@@ -81,27 +94,30 @@ export async function DayPlan() {
           return (
             <Fragment key={`${b.title}-${b.start}-${i}`}>
             {i === ruleAt && nowRule}
-            <li
-              className={cn(
-                'flex gap-3 rounded-lg px-2 py-2',
-                current && 'bg-zinc-800/60 ring-1 ring-zinc-700',
-                past && 'opacity-40',
-              )}
-            >
-              <span className="w-[4.5rem] shrink-0 pt-0.5 text-right text-[11px] leading-tight tabular-nums text-zinc-500">
-                {clock(b.start)}
-                {!marker && <span className="block text-zinc-700">{clock(b.end)}</span>}
-              </span>
-              <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', DOT[b.area])} />
-              <div className="min-w-0">
-                <p className={cn('text-sm', current ? 'font-semibold text-zinc-100' : 'text-zinc-200')}>
-                  {b.title}
-                  {current && <span className="ml-2 text-[10px] font-medium uppercase tracking-wider text-red-400">now</span>}
-                </p>
-                {b.detail && !past && (
-                  <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{b.detail}</p>
+            <li className={cn('rounded-lg', current && 'bg-zinc-800/60 ring-1 ring-zinc-700', past && 'opacity-40 has-[details[open]]:opacity-100')}>
+              {/* Native disclosure: tap a block to see exactly what to do. The
+                  current block starts open. */}
+              <details open={current} className="group">
+                <summary className="flex cursor-pointer list-none gap-3 px-2 py-2 [&::-webkit-details-marker]:hidden">
+                  <span className="w-[4.5rem] shrink-0 pt-0.5 text-right text-[11px] leading-tight tabular-nums text-zinc-500">
+                    {clock(b.start)}
+                    {!marker && <span className="block text-zinc-700">{clock(b.end)}</span>}
+                  </span>
+                  <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', DOT[b.area])} />
+                  <p className={cn('min-w-0 flex-1 text-sm', current ? 'font-semibold text-zinc-100' : 'text-zinc-200')}>
+                    {b.title}
+                    {current && <span className="ml-2 text-[10px] font-medium uppercase tracking-wider text-red-400">now</span>}
+                  </p>
+                  {b.steps && (
+                    <ChevronDown size={14} className="mt-0.5 shrink-0 text-zinc-600 transition-transform group-open:rotate-180" />
+                  )}
+                </summary>
+                {b.steps && (
+                  <ol className="list-decimal space-y-1 pb-3 pl-[7rem] pr-3 text-xs leading-relaxed text-zinc-400 marker:text-zinc-600">
+                    {b.steps.map(step => <li key={step}>{step}</li>)}
+                  </ol>
                 )}
-              </div>
+              </details>
             </li>
             </Fragment>
           )

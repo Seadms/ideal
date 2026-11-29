@@ -22,7 +22,7 @@ export interface Block {
   end: number
   title: string
   area: Area
-  detail?: string
+  steps?: string[]
 }
 
 export interface PlanInput {
@@ -35,7 +35,7 @@ export interface PlanInput {
 interface Template {
   title: string
   area: Area
-  detail: string
+  steps: string[]
   minutes: number
   min?: number // shrink to this before dropping
   from: number // preferred window
@@ -55,67 +55,133 @@ export const GYM_DOWS = [1, 2, 4, 5]
 
 // The day's big money block. One video a week (record Mon, publish Thu), two
 // Little Ocean days, two studio days, and a Sunday review that steers the rest.
-const DEEP: Record<number, { title: string; detail: string }> = {
+const DEEP: Record<number, { title: string; steps: string[] }> = {
   0: {
     title: 'CEO review',
-    detail: 'Log every dollar on Mission. Read the week: studio replies, demos, closes; Little Ocean downloads, trials, paid; YouTube subs, CTR, retention. Pick next week\'s 3 priorities. Send Kayd\'s schedule for DoorDash.',
+    steps: [
+      'Log every dollar from the week on Mission.',
+      'Studio: count replies, demos, proposals, closes.',
+      'Little Ocean: downloads, trials, paid.',
+      'YouTube: subs, CTR, retention on the latest video.',
+      'Pick next week\'s 3 priorities. Write them down.',
+      'Send Kayd\'s schedule photo so the driving gets planned.',
+    ],
   },
   1: {
     title: 'YouTube: record',
-    detail: 'Open the episode\'s RECORDING.md. Mic test first, 45:00 timer per AI, keep talking, say "clip that". Everything into raw/.',
+    steps: [
+      'Open the episode\'s RECORDING.md.',
+      'Mic test first. Listen back for 10 seconds.',
+      'Start a 45:00 timer per AI. Keep talking, never stop the take.',
+      'Say "clip that" out loud at every good moment.',
+      'Everything goes into raw/.',
+    ],
   },
   2: {
     title: 'Little Ocean: build',
-    detail: 'Next item in operations/STATUS.md. Ship one thing a user will notice. One App Store listing test if one is due.',
+    steps: [
+      'Open operations/STATUS.md and take the next item.',
+      'Ship one thing a user will notice. Not refactors.',
+      'Run one App Store listing test if one is due.',
+    ],
   },
   3: {
     title: 'Studio: deliver + sell up',
-    detail: 'Paid client work and promised demos first. Then the offer: sell care plans and retainers, not one-off $500 sites.',
+    steps: [
+      'Paid client work first, then any promised demos.',
+      'Offer every finished client a care plan or retainer.',
+      'Pitch monthly plans, not one-off $500 sites.',
+    ],
   },
   4: {
     title: 'YouTube: voiceover + publish',
-    detail: 'Read script.md in one take, same mic. Approve the cut, thumbnail and 3 Shorts so it goes live.',
+    steps: [
+      'Read script.md in one take, same mic as Monday.',
+      'Approve the cut.',
+      'Approve the thumbnail and the 3 Shorts.',
+      'Schedule it live.',
+    ],
   },
   5: {
     title: 'Studio: pipeline + follow-ups',
-    detail: 'Friday funnel: replies, demos, proposals, closes, cash. Follow up every open conversation. Record payments.',
+    steps: [
+      'Walk the funnel: replies → demos → proposals → closes → cash.',
+      'Follow up every open conversation, no exceptions.',
+      'Send invoices that are due. Log payments on Mission.',
+    ],
   },
   6: {
     title: 'Little Ocean: marketing',
-    detail: 'Post 3 Reels/TikToks from creative/studio. Reply to every review. Check downloads, trials, paid.',
+    steps: [
+      'Post 3 Reels/TikToks from creative/studio.',
+      'Reply to every App Store review.',
+      'Check downloads, trials, paid. Note what moved.',
+    ],
   },
 }
 
 function template(dow: number, gymDay: string | null): Template[] {
   const t: Template[] = [
-    { title: 'Morning routine + breakfast', area: 'self', minutes: 30, from: WAKE, to: h(9),
-      detail: 'Bed, teeth, face, water. Eggs or Greek yogurt + berries. D3+K2, fish oil, multi with the food.' },
-    { title: 'Meditate', area: 'self', minutes: 15, from: h(7, 30), to: h(10),
-      detail: '10 minutes. Timer on, eyes closed, follow the breath.' },
-    { title: 'Lunch', area: 'self', minutes: 30, from: h(12), to: h(15),
-      detail: '6 oz lean protein, rice or potato, big salad, one fruit.' },
-    { title: 'Dinner', area: 'self', minutes: 30, from: h(17, 30), to: h(21, 30), earliest: h(15),
-      detail: 'Fatty fish or red meat, potato or beans, two colours of veg, one fermented food.' },
-    { title: 'House reset + plan tomorrow', area: 'home', minutes: 20, from: h(21), to: LIGHTS_OUT, earliest: h(12),
-      detail: '10 minutes: surfaces clear, dishes done, everything back where it lives. Then tomorrow\'s 3 priorities.' },
-    { title: 'Read', area: 'mind', minutes: 45, min: 30, from: h(21, 30), to: LIGHTS_OUT, earliest: h(12),
-      detail: 'Book of the week (Mission tab). ~50 pages a night finishes it by Sunday. Casein or cottage cheese + kiwis, magnesium.' },
+    { title: 'Morning routine + breakfast', area: 'self', minutes: 30, from: WAKE, to: h(9), steps: [
+      'Make the bed.',
+      'Teeth, face, big glass of water.',
+      'Breakfast: 3 eggs, or Greek yogurt + berries.',
+      'With the food: D3+K2, fish oil, multivitamin.',
+    ] },
+    { title: 'Meditate', area: 'self', minutes: 15, from: h(7, 30), to: h(10), steps: [
+      'Phone on Do Not Disturb. 10-minute timer.',
+      'Sit up, eyes closed, follow the breath.',
+      'Mind wanders → notice it, back to the breath. That\'s the rep.',
+    ] },
+    { title: 'Lunch', area: 'self', minutes: 30, from: h(12), to: h(15), steps: [
+      '6 oz lean protein (chicken, turkey, lean beef).',
+      'Rice or potato.',
+      'Big salad and one fruit.',
+    ] },
+    { title: 'Dinner', area: 'self', minutes: 30, from: h(17, 30), to: h(21, 30), earliest: h(15), steps: [
+      'Fatty fish or red meat.',
+      'Potato or beans.',
+      'Two colours of veg, one fermented food.',
+    ] },
+    { title: 'House reset + plan tomorrow', area: 'home', minutes: 20, from: h(21), to: LIGHTS_OUT, earliest: h(12), steps: [
+      '10-minute timer.',
+      'Dishes done, counters wiped.',
+      'Surfaces clear, everything back where it lives.',
+      'Trash out if it\'s full.',
+      'Write tomorrow\'s 3 priorities.',
+    ] },
+    { title: 'Read', area: 'mind', minutes: 45, min: 30, from: h(21, 30), to: LIGHTS_OUT, earliest: h(12), steps: [
+      'Book of the week (Mission tab).',
+      '~50 pages a night finishes it by Sunday.',
+      'Snack: casein or cottage cheese + 2 kiwis. Magnesium.',
+    ] },
     { title: DEEP[dow].title, area: 'money', minutes: dow === 0 ? 90 : 120, min: 60, from: h(9), to: h(19),
-      detail: DEEP[dow].detail },
+      steps: DEEP[dow].steps },
   ]
   if (dow !== 0) {
-    t.push({ title: 'Studio: outreach + replies', area: 'money', minutes: 60, min: 30, from: h(9), to: h(18),
-      detail: 'Approve today\'s 30 outreach messages. Answer every owner reply. Send demo walkthrough videos.' })
+    t.push({ title: 'Studio: outreach + replies', area: 'money', minutes: 60, min: 30, from: h(9), to: h(18), steps: [
+      'Approve today\'s 30 outreach messages.',
+      'Answer every owner reply.',
+      'Send demo walkthrough videos to warm leads.',
+    ] })
   }
   if (gymDay) {
-    t.push({ title: `Gym: ${gymDay}`, area: 'body', minutes: 105, min: 75, from: h(10), to: h(21, 30),
-      detail: 'Warm-up, the lifts on Body, then 30 min zone 2. Before: banana + yogurt, beetroot, creatine.' })
+    // The day's exercises are appended by the caller from the split on Body.
+    t.push({ title: `Gym: ${gymDay}`, area: 'body', minutes: 105, min: 75, from: h(10), to: h(21, 30), steps: [
+      'Before: banana + yogurt, beetroot, creatine.',
+    ] })
   }
   t.push(
-    { title: 'Chess', area: 'mind', minutes: 30, min: 20, from: h(12), to: h(21, 30),
-      detail: '20 min puzzles + one 15|10 game. Every move: what did they just attack? Is anything of mine hanging?' },
-    { title: 'Mobility', area: 'body', minutes: 15, from: h(15), to: h(22), earliest: h(12),
-      detail: 'Roller pass, then the checklist on Body.' },
+    { title: 'Chess', area: 'mind', minutes: 30, min: 20, from: h(12), to: h(21, 30), steps: [
+      '20 minutes of puzzles.',
+      'One 15|10 rapid game.',
+      'Every move: what did they just attack? Is anything of mine hanging?',
+      'After: 2 minutes on your worst move. Log your rating on Mission.',
+    ] },
+    { title: 'Mobility', area: 'body', minutes: 15, from: h(15), to: h(22), earliest: h(12), steps: [
+      'Roller: quads, upper back, lats.',
+      'Then the mobility checklist on Body.',
+    ] },
   )
   return t
 }
@@ -146,7 +212,13 @@ export function buildDay(input: PlanInput): { blocks: Block[]; skipped: string[]
     for (const p of subtract(start, end - HOME_BUFFER, placed, MIN_DRIVE)) {
       placed.push({
         ...p, title: 'DoorDash + Uber Eats', area: 'drive',
-        detail: 'Both apps on. Judge offers on pay vs total minutes and all miles (~$1.50+/mile is a sane floor; short quick ones count too). Pause the other app once you accept. Log pay + miles after.',
+        steps: [
+          'Both apps on: DoorDash + Uber Eats.',
+          'Judge each offer on pay vs total minutes and all miles. ~$1.50+/mile is a sane floor; short quick ones count too.',
+          'Accept one → pause the other app.',
+          'This block ends 30 min before Kayd does, so you\'re home first.',
+          'After: log the pay on Mission (Delivery).',
+        ],
       })
     }
   }
@@ -161,7 +233,7 @@ export function buildDay(input: PlanInput): { blocks: Block[]; skipped: string[]
       for (let s = t.from - STEP; s >= (t.earliest ?? t.from); s -= STEP) starts.push(s)
       const s = starts.find(s => placed.every(b => !overlaps(b, s, s + m)))
       if (s !== undefined) {
-        block = { start: s, end: s + m, title: t.title, area: t.area, detail: t.detail }
+        block = { start: s, end: s + m, title: t.title, area: t.area, steps: t.steps }
         break
       }
     }
@@ -169,7 +241,7 @@ export function buildDay(input: PlanInput): { blocks: Block[]; skipped: string[]
     else skipped.push(t.title)
   }
 
-  placed.push({ start: LIGHTS_OUT, end: LIGHTS_OUT, title: 'Lights out', area: 'self', detail: '8 hours. Phone across the room.' })
+  placed.push({ start: LIGHTS_OUT, end: LIGHTS_OUT, title: 'Lights out', area: 'self', steps: ['8 hours. Phone across the room.'] })
   placed.sort((a, b) => a.start - b.start || a.end - b.end)
   return { blocks: placed, skipped }
 }
