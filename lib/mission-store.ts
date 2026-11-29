@@ -11,16 +11,20 @@ import { todayString } from '@/lib/utils'
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
 
-export type ShiftInput = { date: string; start: string; end: string }
+export type ShiftInput = { date: string; start: string; end: string; start2?: string; end2?: string }
 
-// One row per date. Both times set = that day's shift; either blank = no shift.
+// One row per date, up to two shifts (lunch + dinner doubles). A pair with a
+// blank time is no shift; no valid pair at all deletes the day.
 export async function writeShifts(entries: ShiftInput[]): Promise<number> {
   let saved = 0
   for (const e of entries.slice(0, 31)) {
     if (!DATE.test(e.date)) continue
-    if (HHMM.test(e.start) && HHMM.test(e.end)) {
-      await db.insert(deliveryShifts).values({ date: e.date, start: e.start, end: e.end })
-        .onConflictDoUpdate({ target: deliveryShifts.date, set: { start: e.start, end: e.end } })
+    const pairs = [[e.start, e.end], [e.start2, e.end2]]
+      .filter(([s, x]) => HHMM.test(s ?? '') && HHMM.test(x ?? '')) as [string, string][]
+    if (pairs.length) {
+      const row = { start: pairs[0][0], end: pairs[0][1], start2: pairs[1]?.[0] ?? null, end2: pairs[1]?.[1] ?? null }
+      await db.insert(deliveryShifts).values({ date: e.date, ...row })
+        .onConflictDoUpdate({ target: deliveryShifts.date, set: row })
       saved++
     } else {
       await db.delete(deliveryShifts).where(eq(deliveryShifts.date, e.date))

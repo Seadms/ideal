@@ -28,7 +28,7 @@ export interface Block {
 export interface PlanInput {
   dow: number // 0 = Sunday
   busy: { start: number; end: number; title: string }[]
-  shift: { start: number; end: number } | null // Kayd's shift today
+  shifts: { start: number; end: number }[] // Kayd's shifts today (two on a double)
   gymDay: string | null // split day name on gym days
 }
 
@@ -178,7 +178,7 @@ function template(dow: number, gymDay: string | null): Template[] {
       'Every move: what did they just attack? Is anything of mine hanging?',
       'After: 2 minutes on your worst move. Log your rating on Mission.',
     ] },
-    { title: 'Mobility', area: 'body', minutes: 15, from: h(15), to: h(22), earliest: h(12), steps: [
+    { title: 'Mobility', area: 'body', minutes: 15, from: h(15), to: LIGHTS_OUT, earliest: h(12), steps: [
       'Roller: quads, upper back, lats.',
       'Then the mobility checklist on Body.',
     ] },
@@ -205,10 +205,11 @@ export function buildDay(input: PlanInput): { blocks: Block[]; skipped: string[]
     .map(b => ({ start: Math.max(0, b.start), end: Math.min(h(24), b.end), title: b.title, area: 'fixed' as const }))
     .filter(b => b.end > b.start)
 
-  if (input.shift) {
-    const { start } = input.shift
+  // A double drives twice; her break between shifts stays free.
+  for (const shift of input.shifts) {
+    const { start } = shift
     // Overnight or past-bedtime shifts stop at lights-out.
-    const end = input.shift.end > start ? Math.min(input.shift.end, LIGHTS_OUT + HOME_BUFFER) : LIGHTS_OUT + HOME_BUFFER
+    const end = shift.end > start ? Math.min(shift.end, LIGHTS_OUT + HOME_BUFFER) : LIGHTS_OUT + HOME_BUFFER
     for (const p of subtract(start, end - HOME_BUFFER, placed, MIN_DRIVE)) {
       placed.push({
         ...p, title: 'DoorDash + Uber Eats', area: 'drive',

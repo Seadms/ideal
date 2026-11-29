@@ -71,7 +71,7 @@ export default async function MissionPage() {
   const shiftRows = Array.from({ length: 14 }, (_, i) => {
     const date = shiftDays(weekStart, i)
     const s = shiftMap.get(date)
-    return { date, label: label(date), start: s?.start ?? '', end: s?.end ?? '' }
+    return { date, label: label(date), start: s?.start ?? '', end: s?.end ?? '', start2: s?.start2 ?? '', end2: s?.end2 ?? '' }
   })
 
   // ── Books ──

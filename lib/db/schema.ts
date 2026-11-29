@@ -292,11 +292,14 @@ export const progressPhotos = sqliteTable('progress_photos', {
 // Private by design: shifts and income live only in the database (the repo is
 // public), and /mission plus its actions check the server-side session.
 
-// Kayd's shift for a date. Drives the DoorDash blocks in the day plan.
+// Kayd's shifts for a date: one, or two on a lunch + dinner double. Drives the
+// DoorDash blocks in the day plan.
 export const deliveryShifts = sqliteTable('delivery_shifts', {
   date: text('date').primaryKey(),       // YYYY-MM-DD
   start: text('start').notNull(),        // HH:MM
   end: text('end').notNull(),            // HH:MM (earlier than start = past midnight)
+  start2: text('start2'),                // second shift, or null
+  end2: text('end2'),
 })
 
 export const incomeEntries = sqliteTable('income_entries', {

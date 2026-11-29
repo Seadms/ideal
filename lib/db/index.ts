@@ -355,6 +355,9 @@ async function doInitDb() {
     `UPDATE habits SET description = 'Push / Pull / Legs / Upper + Posture. Mon, Tue, Thu, Fri — the plan on Home sets the time' WHERE title = 'Hit gym split'`,
     `UPDATE habits SET title = 'Read 45 min — book of the week', description = 'One book a week. Current book is on the Mission tab' WHERE title = 'Read for 20 min'`,
     `UPDATE bonus_task_pool SET title = 'Post a Little Ocean Reel' WHERE LOWER(title) LIKE '%aio%'`,
+    // Lunch + dinner doubles: a second shift on the same date.
+    `ALTER TABLE delivery_shifts ADD COLUMN start2 TEXT`,
+    `ALTER TABLE delivery_shifts ADD COLUMN end2 TEXT`,
   ]
   for (const stmt of migrations) {
     try { await client.execute(stmt) } catch { /* column already exists */ }

@@ -54,28 +54,46 @@ export function DeleteIncomeButton({ id }: { id: string }) {
   )
 }
 
-interface ShiftRow { date: string; label: string; start: string; end: string }
+interface ShiftRow { date: string; label: string; start: string; end: string; start2: string; end2: string }
+type TimeKey = 'start' | 'end' | 'start2' | 'end2'
 
-// Two weeks so next week can go in on Sunday. Blank both times = no shift.
+// Two weeks so next week can go in on Sunday. Blank times = no shift. A day
+// can hold a second shift for lunch + dinner doubles.
 export function ShiftsEditor({ rows }: { rows: ShiftRow[] }) {
   const [isPending, start] = useTransition()
   const [state, setState] = useState(rows)
   const [saved, setSaved] = useState(false)
+  const [doubles, setDoubles] = useState<string[]>([])
 
-  const set = (i: number, key: 'start' | 'end', value: string) => {
+  const set = (i: number, key: TimeKey, value: string) => {
     setSaved(false)
     setState(s => s.map((r, j) => (j === i ? { ...r, [key]: value } : r)))
   }
+  const pair = (r: ShiftRow, i: number, a: TimeKey, b: TimeKey, name: string) => (
+    <div className="flex items-center gap-2">
+      <Input type="time" value={r[a]} onChange={e => set(i, a, e.target.value)} className="h-8 text-xs" aria-label={`${r.label} ${name} start`} />
+      <span className="text-zinc-700">–</span>
+      <Input type="time" value={r[b]} onChange={e => set(i, b, e.target.value)} className="h-8 text-xs" aria-label={`${r.label} ${name} end`} />
+    </div>
+  )
 
   return (
     <div className="space-y-2">
       <div className="divide-y divide-zinc-800/60">
         {state.map((r, i) => (
-          <div key={r.date} className="flex items-center gap-2 py-1.5">
-            <span className="w-24 shrink-0 text-xs text-zinc-400">{r.label}</span>
-            <Input type="time" value={r.start} onChange={e => set(i, 'start', e.target.value)} className="h-8 text-xs" aria-label={`${r.label} start`} />
-            <span className="text-zinc-700">–</span>
-            <Input type="time" value={r.end} onChange={e => set(i, 'end', e.target.value)} className="h-8 text-xs" aria-label={`${r.label} end`} />
+          <div key={r.date} className="flex items-start gap-2 py-1.5">
+            <span className="w-24 shrink-0 pt-2 text-xs text-zinc-400">{r.label}</span>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              {pair(r, i, 'start', 'end', 'shift')}
+              {r.start2 || r.end2 || doubles.includes(r.date)
+                ? pair(r, i, 'start2', 'end2', 'second shift')
+                : r.start && r.end && (
+                  <button type="button" onClick={() => setDoubles(d => [...d, r.date])}
+                    className="text-[11px] text-zinc-600 hover:text-zinc-400 transition-colors">
+                    + second shift
+                  </button>
+                )}
+            </div>
           </div>
         ))}
       </div>

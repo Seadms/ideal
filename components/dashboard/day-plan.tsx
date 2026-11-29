@@ -55,8 +55,13 @@ export async function DayPlan() {
     }
   }
 
-  const shift = shiftRows[0] ? { start: toMinutes(shiftRows[0].start), end: toMinutes(shiftRows[0].end) } : null
-  const { blocks, skipped } = buildDay({ dow, busy, shift, gymDay })
+  const r = shiftRows[0]
+  const shifts = r
+    ? [[r.start, r.end], [r.start2, r.end2]]
+        .filter((p): p is [string, string] => !!p[0] && !!p[1])
+        .map(([s, e]) => ({ start: toMinutes(s), end: toMinutes(e) }))
+    : []
+  const { blocks, skipped } = buildDay({ dow, busy, shifts, gymDay })
   // Gym block: the day's actual exercises from the split on Body.
   const gym = blocks.find(b => b.area === 'body' && b.title.startsWith('Gym'))
   if (gym && exercises.length) {
@@ -83,7 +88,7 @@ export async function DayPlan() {
       <div className="flex items-baseline justify-between mb-3">
         <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Today&apos;s plan</h2>
         <Link href="/mission" className="text-[11px] text-zinc-600 hover:text-zinc-400 transition-colors">
-          {shift ? `Kayd ${clock(shift.start)}–${clock(shift.end)}` : 'No shift today · set shifts'}
+          {shifts.length ? `Kayd ${shifts.map(s => `${clock(s.start)}–${clock(s.end)}`).join(', ')}` : 'No shift today · set shifts'}
         </Link>
       </div>
       <ol className="rounded-xl border border-zinc-900 bg-zinc-900/30 px-3 py-2">

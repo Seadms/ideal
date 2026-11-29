@@ -20,7 +20,7 @@ function invariants(name, { blocks }) {
 
 // Plain Monday: everything fits, gym included.
 {
-  const day = buildDay({ dow: 1, busy: [], shift: null, gymDay: 'Day 1: Push' })
+  const day = buildDay({ dow: 1, busy: [], shifts: [], gymDay: 'Day 1: Push' })
   invariants('monday', day)
   assert.deepEqual(day.skipped, [])
   for (const t of ['YouTube: record', 'Studio: outreach + replies', 'Gym: Day 1: Push', 'Read', 'Chess'])
@@ -31,7 +31,7 @@ function invariants(name, { blocks }) {
 // and stops 30 min before her shift ends.
 {
   const busy = [{ start: h(17, 30), end: h(20, 15), title: 'Class' }]
-  const day = buildDay({ dow: 2, busy, shift: { start: h(15), end: h(21) }, gymDay: null })
+  const day = buildDay({ dow: 2, busy, shifts: [{ start: h(15), end: h(21) }], gymDay: null })
   invariants('class + shift', day)
   const drive = day.blocks.filter(b => b.area === 'drive')
   assert.deepEqual(drive.map(d => [d.start, d.end]), [[h(15), h(17, 30)]], 'drive should be 3:00–5:30 only (20:15–20:30 is too short)')
@@ -40,7 +40,7 @@ function invariants(name, { blocks }) {
 // Late shift to 11 PM: driving ends at lights-out, reading shrinks or drops,
 // nothing spills past bedtime.
 {
-  const day = buildDay({ dow: 6, busy: [], shift: { start: h(16), end: h(23, 30) }, gymDay: null })
+  const day = buildDay({ dow: 6, busy: [], shifts: [{ start: h(16), end: h(23, 30) }], gymDay: null })
   invariants('late shift', day)
   const drive = day.blocks.filter(b => b.area === 'drive')
   assert.equal(drive.at(-1).end, LIGHTS_OUT)
@@ -51,10 +51,19 @@ function invariants(name, { blocks }) {
 
 // Sunday: CEO review instead of a deep build, no outreach, no gym.
 {
-  const day = buildDay({ dow: 0, busy: [], shift: null, gymDay: null })
+  const day = buildDay({ dow: 0, busy: [], shifts: [], gymDay: null })
   invariants('sunday', day)
   assert.ok(day.blocks.some(b => b.title === 'CEO review'))
   assert.ok(!day.blocks.some(b => b.title.startsWith('Studio: outreach')))
+}
+
+// Lunch + dinner double: two drives, her 2:30–4 break stays free, nothing dropped.
+{
+  const day = buildDay({ dow: 3, busy: [], shifts: [{ start: h(10, 30), end: h(14, 30) }, { start: h(16), end: h(21) }], gymDay: null })
+  invariants('double', day)
+  const drives = day.blocks.filter(b => b.area === 'drive').map(b => [b.start, b.end])
+  assert.deepEqual(drives, [[h(10, 30), h(14)], [h(16), h(20, 30)]])
+  assert.deepEqual(day.skipped, [], 'double should drop nothing')
 }
 
 console.log('plan-check: all passed')
