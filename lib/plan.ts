@@ -64,7 +64,7 @@ const MIN_DRIVE = 45
 // Mon, Tue, Thu, Fri → split days 1–4. Wed/Sat/Sun are rest days.
 export const GYM_DOWS = [1, 2, 4, 5]
 
-// The day's big money block. One video a week (record Mon, publish Thu), two
+// The day's big money block. Two video days (Mon/Thu: record, read, approve; AI does the rest), two
 // Little Ocean days, two studio days, and a Sunday review that steers the rest.
 const DEEP: Record<number, { title: string; steps: string[] }> = {
   0: {
@@ -87,7 +87,7 @@ const DEEP: Record<number, { title: string; steps: string[] }> = {
       'Mic test first. Listen back for 10 seconds.',
       'Start a 45:00 timer per AI. Keep talking, never stop the take.',
       'Say "clip that" out loud at every good moment.',
-      'Everything goes into raw/.',
+      'Everything goes into raw/. Tell Claude "edit it" so the script is ready for your read.',
     ],
   },
   2: {
@@ -113,7 +113,7 @@ const DEEP: Record<number, { title: string; steps: string[] }> = {
       'Mic test first. Listen back for 10 seconds.',
       'Start a 45:00 timer per AI. Keep talking, never stop the take.',
       'Say "clip that" out loud at every good moment, and screenshot anything that would make a thumbnail.',
-      'Everything goes into raw/.',
+      'Everything goes into raw/. Tell Claude "edit it" so the script is ready for your read.',
     ],
   },
   5: {
@@ -135,8 +135,8 @@ const DEEP: Record<number, { title: string; steps: string[] }> = {
 }
 
 // Everything else in the week, by day, most urgent first (the video steps
-// have a publish date; Roblox takes what's left). Two videos a week (record Mon/Thu,
-// voiceover Tue/Fri, publish Wed/Sat at 4 PM with Shorts the next three days),
+// have a publish date; Roblox takes what's left). Two videos a week, each done in one
+// day: record, read the script, approve Claude's cut + Shorts (Mon/Thu),
 // Roblox builds Mon–Fri, Etsy every day with one new product a week.
 type Extra = Pick<Template, 'title' | 'minutes' | 'min' | 'steps'>
 const ROBLOX: Extra = { title: 'Roblox: Deep Sea build', minutes: 90, min: 60, steps: [
@@ -144,27 +144,23 @@ const ROBLOX: Extra = { title: 'Roblox: Deep Sea build', minutes: 90, min: 60, s
   'Take the next item in research/plans/deep-sea-scaleup.md.',
   'Playtest it before you stop. Commit.',
 ] }
-const voiceover = (v: string): Extra => ({ title: `YouTube: voiceover video ${v}`, minutes: 45, min: 30, steps: [
+const finish = (v: string): Extra => ({ title: `YouTube: finish video ${v}`, minutes: 45, min: 30, steps: [
   'Read script.md in one take, boom mic, same level as the gameplay.',
-  'Approve the cut. Watch the first 30 seconds twice: does it open on action?',
-] })
-const publish = (v: string): Extra => ({ title: `YouTube: publish video ${v}`, minutes: 20, steps: [
-  'Pick the thumbnail: a real in-game moment, no giveaway of the winner.',
-  'Schedule the video for 4:00 PM today.',
-  'Schedule the 3 Shorts for 4:00 PM on the next 3 days.',
-  'Pin the comment.',
+  'Claude cuts the video, the 3 Shorts and the thumbnail.',
+  'Watch the preview: does the first 30 seconds open on action? Thumbnail gives away no winner?',
+  'OK it. Claude publishes and schedules the Shorts.',
 ] })
 const WEEK: Record<number, Extra[]> = {
   0: [],
   1: [{ title: "Etsy: approve this week's new product", minutes: 20, steps: [
     'Look at the one new product the shop runs drafted. Approve or kill it.',
     'Max one new product a week; the rest of the week improves what already sells.',
-  ] }, ROBLOX],
-  2: [voiceover('A'), ROBLOX],
-  3: [publish('A'), ROBLOX],
-  4: [ROBLOX],
-  5: [voiceover('B'), ROBLOX],
-  6: [publish('B')],
+  ] }, finish('A'), ROBLOX],
+  2: [ROBLOX],
+  3: [ROBLOX],
+  4: [finish('B'), ROBLOX],
+  5: [ROBLOX],
+  6: [ROBLOX],
 }
 const DAILY: Extra[] = [
   { title: 'Etsy: shop check', minutes: 15, steps: [
