@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { Trash2 } from 'lucide-react'
-import { addIncome, deleteIncome, saveShifts, finishBook, addBook, removeQueuedBook, logChessRating } from '@/lib/actions/mission'
+import { addIncome, deleteIncome, saveShifts, finishBook, addBook, removeQueuedBook, logChessRating, logYtSubs } from '@/lib/actions/mission'
 import { STREAMS, STREAM_LABEL } from '@/lib/mission'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/input'
@@ -148,16 +148,23 @@ export function RemoveBookButton({ id }: { id: string }) {
   )
 }
 
-export function ChessForm() {
+// One number logged per day: a chess rating or a subscriber count.
+const NUMBER_LOGS = {
+  chess: { action: logChessRating, min: 100, max: 3500, placeholder: 'Rapid rating today', label: 'Chess rating' },
+  subs: { action: logYtSubs, min: 0, max: 999_999_999, placeholder: 'Subscribers today', label: 'YouTube subscribers' },
+}
+
+export function NumberLogForm({ kind }: { kind: keyof typeof NUMBER_LOGS }) {
+  const cfg = NUMBER_LOGS[kind]
   const [isPending, start] = useTransition()
   const [rating, setRating] = useState('')
   return (
     <form className="flex gap-2" onSubmit={e => {
       e.preventDefault()
-      start(async () => { const r = await logChessRating(Number(rating)); if (r.ok) setRating('') })
+      start(async () => { const r = await cfg.action(Number(rating)); if (r.ok) setRating('') })
     }}>
-      <Input type="number" inputMode="numeric" min={100} max={3500} placeholder="Rapid rating today" required
-        value={rating} onChange={e => setRating(e.target.value)} className="flex-1" aria-label="Chess rating" />
+      <Input type="number" inputMode="numeric" min={cfg.min} max={cfg.max} placeholder={cfg.placeholder} required
+        value={rating} onChange={e => setRating(e.target.value)} className="flex-1" aria-label={cfg.label} />
       <Button type="submit" size="sm" disabled={isPending || !rating}>Log</Button>
     </form>
   )

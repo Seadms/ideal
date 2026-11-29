@@ -27,6 +27,15 @@ export const CHESS_LADDER = [
   { by: '2027-11-30', rating: 1500 },
 ]
 
+// 40 → 100K subscribers in the same year. Each step is ~2.5–10x the last:
+// growth compounds once a video breaks out, so the early steps are the hard ones.
+export const SUBS_LADDER = [
+  { by: '2027-02-28', subs: 1_000 },
+  { by: '2027-05-31', subs: 10_000 },
+  { by: '2027-08-31', subs: 40_000 },
+  { by: '2027-11-30', subs: 100_000 },
+]
+
 export function daysBetween(a: string, b: string): number {
   const [ay, am, ad] = a.split('-').map(Number)
   const [by, bm, bd] = b.split('-').map(Number)

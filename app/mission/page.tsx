@@ -1,14 +1,14 @@
 import Link from 'next/link'
 import { asc, desc, gte, and, lte } from 'drizzle-orm'
-import { Lock, Target, Car, BookOpen, Crown, ChevronRight } from 'lucide-react'
+import { Lock, Target, Car, BookOpen, Crown, ChevronRight, Youtube } from 'lucide-react'
 import { db, initDb } from '@/lib/db'
-import { books, chessRatings, deliveryShifts, incomeEntries } from '@/lib/db/schema'
+import { books, chessRatings, deliveryShifts, incomeEntries, userStats, ytSubs } from '@/lib/db/schema'
 import { isUnlocked } from '@/lib/auth'
-import { GOAL, START, DEADLINE, STREAMS, STREAM_LABEL, CHESS_LADDER, daysBetween, usd, type Stream } from '@/lib/mission'
+import { GOAL, START, DEADLINE, STREAMS, STREAM_LABEL, CHESS_LADDER, SUBS_LADDER, daysBetween, usd, type Stream } from '@/lib/mission'
 import { todayString, getWeekStart, shiftDays, cn } from '@/lib/utils'
 import { PageHeader } from '@/components/ui/page-header'
 import {
-  IncomeForm, DeleteIncomeButton, ShiftsEditor, FinishBookButton, AddBookForm, RemoveBookButton, ChessForm,
+  IncomeForm, DeleteIncomeButton, ShiftsEditor, FinishBookButton, AddBookForm, RemoveBookButton, NumberLogForm,
 } from '@/components/mission/mission-forms'
 
 export const dynamic = 'force-dynamic'
@@ -46,11 +46,13 @@ export default async function MissionPage() {
   const weekStart = getWeekStart(today)
   const twoWeeksEnd = shiftDays(weekStart, 13)
 
-  const [income, shifts, allBooks, ratings] = await Promise.all([
+  const [income, shifts, allBooks, ratings, subs, stats] = await Promise.all([
     db.select().from(incomeEntries).orderBy(desc(incomeEntries.date), desc(incomeEntries.createdAt)),
     db.select().from(deliveryShifts).where(and(gte(deliveryShifts.date, weekStart), lte(deliveryShifts.date, twoWeeksEnd))),
     db.select().from(books).orderBy(asc(books.queueOrder)),
     db.select().from(chessRatings).orderBy(desc(chessRatings.date), desc(chessRatings.id)),
+    db.select().from(ytSubs).orderBy(desc(ytSubs.date), desc(ytSubs.id)),
+    db.select({ bills: userStats.monthlyBills }).from(userStats).limit(1),
   ])
 
   // ── Money ──
@@ -85,6 +87,15 @@ export default async function MissionPage() {
   const latest = ratings[0]?.rating ?? null
   const next = CHESS_LADDER.find(m => m.by >= today && (latest === null || latest < m.rating)) ?? CHESS_LADDER.at(-1)!
 
+  // ── YouTube ──
+  const subsNow = subs[0]?.subs ?? null
+  const subsNext = SUBS_LADDER.find(m => m.by >= today && (subsNow === null || subsNow < m.subs)) ?? SUBS_LADDER.at(-1)!
+
+  // ── Bills: the month's must-cover, then everything else is runway ──
+  const bills = stats[0]?.bills ?? null
+  const earnedThisMonth = income.filter(e => e.date.startsWith(month)).reduce((s, e) => s + e.amount, 0)
+  const billsPct = bills ? Math.min(100, (earnedThisMonth / bills) * 100) : 0
+
   return (
     <div className="space-y-7">
       <PageHeader title="Mission" ghost="$1M" sub="First million by Nov 30, 2027." />
@@ -108,6 +119,22 @@ export default async function MissionPage() {
           <p className="text-zinc-500">This month <span className="block text-sm font-semibold tabular-nums text-zinc-200">{usd(monthTotal)}</span></p>
           <p className="text-right text-zinc-500">Needed per month from here <span className="block text-sm font-semibold tabular-nums text-amber-300">{usd(Math.round(needPerMonth))}</span></p>
         </div>
+        {bills !== null && (
+          <div className="mt-4 border-t border-zinc-800 pt-3">
+            <div className="flex items-baseline justify-between text-xs">
+              <span className="text-zinc-500">Bills this month</span>
+              <span className={cn('font-semibold tabular-nums', billsPct >= 100 ? 'text-emerald-300' : 'text-zinc-200')}>
+                {usd(Math.min(earnedThisMonth, bills))} / {usd(bills)}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+              <div className="h-full rounded-full bg-sky-400" style={{ width: `${billsPct}%` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] text-zinc-600">
+              {billsPct >= 100 ? 'Covered. Extra hours go to the studio, not the car.' : 'Drive to cover this first. Past it, build.'}
+            </p>
+          </div>
+        )}
       </Card>
 
       {/* Streams */}
@@ -198,6 +225,28 @@ export default async function MissionPage() {
       </section>
 
       <section>
+        <Heading icon={Youtube}>YouTube: 100K subscribers</Heading>
+        <Card className="space-y-3">
+          <div className="flex items-end justify-between">
+            <div>
+              <p className="text-xs text-zinc-500">Subscribers</p>
+              <p className="font-display text-3xl font-bold tabular-nums text-zinc-100">{subsNow?.toLocaleString('en-US') ?? '—'}</p>
+            </div>
+            <p className="text-right text-xs text-zinc-500">
+              Next: <span className="font-semibold tabular-nums text-rose-300">{subsNext.subs.toLocaleString('en-US')}</span>
+              <span className="block">by {label(subsNext.by)}</span>
+            </p>
+          </div>
+          <NumberLogForm kind="subs" />
+          {subs.length > 1 && (
+            <p className="text-[11px] tabular-nums text-zinc-600">
+              {subs.slice(0, 8).reverse().map(s => s.subs.toLocaleString('en-US')).join(' → ')}
+            </p>
+          )}
+        </Card>
+      </section>
+
+      <section>
         <Heading icon={Crown}>Chess: 500 → 1500</Heading>
         <Card className="space-y-3">
           <div className="flex items-end justify-between">
@@ -210,7 +259,7 @@ export default async function MissionPage() {
               <span className="block">by {label(next.by)}</span>
             </p>
           </div>
-          <ChessForm />
+          <NumberLogForm kind="chess" />
           {ratings.length > 1 && (
             <p className="text-[11px] tabular-nums text-zinc-600">
               {ratings.slice(0, 8).reverse().map(r => r.rating).join(' → ')}

@@ -8,7 +8,7 @@ import { books, chessRatings, incomeEntries } from '@/lib/db/schema'
 import { isUnlocked } from '@/lib/auth'
 import { todayString } from '@/lib/utils'
 import { STREAMS, type Stream } from '@/lib/mission'
-import { writeShifts, type ShiftInput } from '@/lib/mission-store'
+import { logSubs, writeShifts, type ShiftInput } from '@/lib/mission-store'
 
 // Every action here writes private data (money, Kayd's schedule), and server
 // actions are public endpoints — so each one checks the real session cookie,
@@ -83,6 +83,13 @@ export async function removeQueuedBook(id: string) {
   await guard()
   await db.delete(books).where(and(eq(books.id, id), eq(books.status, 'queued')))
   touch()
+}
+
+export async function logYtSubs(count: number) {
+  await guard()
+  const ok = await logSubs(Number(count))
+  if (ok) touch()
+  return { ok }
 }
 
 export async function logChessRating(rating: number) {

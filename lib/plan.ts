@@ -27,7 +27,7 @@ export interface Block {
 
 export interface PlanInput {
   dow: number // 0 = Sunday
-  busy: { start: number; end: number; title: string }[]
+  busy: { start: number; end: number; title: string; steps?: string[] }[]
   shifts: { start: number; end: number }[] // Kayd's shifts today (two on a double)
   gymDay: string | null // split day name on gym days
   // One-off changes for this date (moving work around a day off):
@@ -70,10 +70,12 @@ const DEEP: Record<number, { title: string; steps: string[] }> = {
   0: {
     title: 'CEO review',
     steps: [
-      'Log every dollar from the week on Mission.',
+      'Log every dollar from the week on Mission. Bills covered for the month?',
       'Studio: count replies, demos, proposals, closes.',
       'Little Ocean: downloads, trials, paid.',
-      'YouTube: subs, CTR, retention on the latest video.',
+      'YouTube: log subscribers on Mission (100K by Nov 30, 2027). CTR and retention on the latest video.',
+      'Etsy: profitable this month after ads and fees? If not by Feb 1, ads go off.',
+      'Roblox: what\'s left on the launch list? Ship it.',
       'Pick next week\'s 3 priorities. Write them down.',
       'Send Kayd\'s schedule photo so the driving gets planned.',
     ],
@@ -262,7 +264,7 @@ function subtract(s: number, e: number, busy: { start: number; end: number }[], 
 
 export function buildDay(input: PlanInput): { blocks: Block[]; skipped: string[] } {
   const placed: Block[] = input.busy
-    .map(b => ({ start: Math.max(0, b.start), end: Math.min(h(24), b.end), title: b.title, area: 'fixed' as const }))
+    .map(b => ({ start: Math.max(0, b.start), end: Math.min(h(24), b.end), title: b.title, area: 'fixed' as const, steps: b.steps }))
     .filter(b => b.end > b.start)
 
   // A double drives twice; her break between shifts stays free.
@@ -275,10 +277,11 @@ export function buildDay(input: PlanInput): { blocks: Block[]; skipped: string[]
         ...p, title: 'DoorDash + Uber Eats', area: 'drive',
         steps: [
           'Both apps on: DoorDash + Uber Eats.',
-          'Judge each offer on pay vs total minutes and all miles. ~$1.50+/mile is a sane floor; short quick ones count too.',
+          'Your rule: $2+ per total mile (pickup + drop-off), and still worth the minutes.',
           'Accept one → pause the other app.',
           'This block ends 30 min before Kayd does, so you\'re home first.',
           'After: log the pay on Mission (Delivery).',
+          'Month\'s bills covered (Mission)? Then extra hours go to the studio, not the car.',
         ],
       })
     }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { books, dayOverrides, daysOff, deliveryShifts } from '@/lib/db/schema'
+import { books, dayOverrides, daysOff, deliveryShifts, userStats, ytSubs } from '@/lib/db/schema'
 import type { ExtraBlock } from '@/lib/plan'
 import { todayString } from '@/lib/utils'
 
@@ -46,7 +46,8 @@ export async function writeDaysOff(entries: { date: string; off: boolean }[]): P
   return n
 }
 
-export type OverrideInput = { date: string; gym?: number | null; remove?: string[]; add?: ExtraBlock[] }
+export type FixedInput = { title: string; start: string; end: string; steps?: string[] }
+export type OverrideInput = { date: string; gym?: number | null; remove?: string[]; add?: ExtraBlock[]; fixed?: FixedInput[] }
 
 const str = (v: unknown, max: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= max
 
@@ -66,16 +67,35 @@ export async function writeOverrides(entries: OverrideInput[]): Promise<number> 
         ...(Number.isInteger(b.min) && b.min! >= 5 && b.min! <= b.minutes ? { min: b.min } : {}),
         steps: (Array.isArray(b.steps) ? b.steps : []).filter(s => str(s, 200)).slice(0, 12),
       }))
-    if (gym === null && !remove.length && !add.length) {
+    const fixed = (Array.isArray(e.fixed) ? e.fixed : [])
+      .filter(f => f && str(f.title, 80) && HHMM.test(f.start) && HHMM.test(f.end))
+      .slice(0, 4)
+      .map(f => ({ title: f.title.trim(), start: f.start, end: f.end, steps: (Array.isArray(f.steps) ? f.steps : []).filter(s => str(s, 200)).slice(0, 8) }))
+    if (gym === null && !remove.length && !add.length && !fixed.length) {
       await db.delete(dayOverrides).where(eq(dayOverrides.date, e.date))
     } else {
-      const row = { gym, remove: JSON.stringify(remove), add: JSON.stringify(add) }
+      const row = { gym, remove: JSON.stringify(remove), add: JSON.stringify(add), fixed: JSON.stringify(fixed) }
       await db.insert(dayOverrides).values({ date: e.date, ...row })
         .onConflictDoUpdate({ target: dayOverrides.date, set: row })
     }
     n++
   }
   return n
+}
+
+// What a month has to cover (rent, cards). Private, so it lives here, not in code.
+export async function writeBills(amount: number) {
+  if (!(amount >= 0 && amount < 1_000_000)) return false
+  await db.insert(userStats).values({ id: 1, monthlyBills: amount })
+    .onConflictDoUpdate({ target: userStats.id, set: { monthlyBills: amount } })
+  return true
+}
+
+export async function logSubs(count: number, date = todayString()) {
+  const n = Math.round(count)
+  if (!DATE.test(date) || !(n >= 0 && n < 1_000_000_000)) return false
+  await db.insert(ytSubs).values({ id: randomUUID(), date, subs: n })
+  return true
 }
 
 // Make `book` the one being read now. The book it replaces goes back to the

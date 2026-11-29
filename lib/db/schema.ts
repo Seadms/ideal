@@ -84,6 +84,7 @@ export const userStats = sqliteTable('user_stats', {
   streakFreezeCount: integer('streak_freeze_count').notNull().default(0),
   briefingTime: text('briefing_time'),        // "HH:MM" — morning briefing push, null = off
   eventLeadMinutes: integer('event_lead_minutes').notNull().default(30),
+  monthlyBills: real('monthly_bills'),      // private: what the month has to cover
   assignmentAlertHours: integer('assignment_alert_hours').notNull().default(24),
   createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
 })
@@ -310,6 +311,7 @@ export const dayOverrides = sqliteTable('day_overrides', {
   gym: integer('gym'),
   remove: text('remove_titles'),
   add: text('add_blocks'),
+  fixed: text('fixed_blocks'),           // JSON [{ title, start, end, steps? }] at set times
 })
 
 // Dates with nothing planned. Private: read only for an unlocked session.
@@ -335,6 +337,12 @@ export const books = sqliteTable('books', {
   queueOrder: integer('queue_order').notNull().default(0),
   startedAt: text('started_at'),
   finishedAt: text('finished_at'),
+})
+
+export const ytSubs = sqliteTable('yt_subs', {
+  id: text('id').primaryKey(),
+  date: text('date').notNull(),
+  subs: integer('subs').notNull(),
 })
 
 export const chessRatings = sqliteTable('chess_ratings', {

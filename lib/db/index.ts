@@ -278,6 +278,11 @@ async function doInitDb() {
       remove_titles TEXT,
       add_blocks TEXT
     )`,
+    `CREATE TABLE IF NOT EXISTS yt_subs (
+      id TEXT PRIMARY KEY,
+      date TEXT NOT NULL,
+      subs INTEGER NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS days_off (
       date TEXT PRIMARY KEY
     )`,
@@ -367,6 +372,8 @@ async function doInitDb() {
     // Lunch + dinner doubles: a second shift on the same date.
     `ALTER TABLE delivery_shifts ADD COLUMN start2 TEXT`,
     `ALTER TABLE delivery_shifts ADD COLUMN end2 TEXT`,
+    `ALTER TABLE user_stats ADD COLUMN monthly_bills REAL`,
+    `ALTER TABLE day_overrides ADD COLUMN fixed_blocks TEXT`,
   ]
   for (const stmt of migrations) {
     try { await client.execute(stmt) } catch { /* column already exists */ }

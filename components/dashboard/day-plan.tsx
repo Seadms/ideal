@@ -57,7 +57,7 @@ export async function DayPlan() {
     ? await db.select().from(splitExercises).where(eq(splitExercises.splitDayId, days[gi].id)).orderBy(asc(splitExercises.exerciseOrder))
     : []
 
-  let busy: { start: number; end: number; title: string }[] = []
+  let busy: { start: number; end: number; title: string; steps?: string[] }[] = []
   if (calendarConfigured()) {
     try {
       const now = new Date()
@@ -75,6 +75,10 @@ export async function DayPlan() {
   }
 
   const r = shiftRows[0]
+  // Set-time blocks for this date (date night) behave like calendar events.
+  for (const f of parse<{ title: string; start: string; end: string; steps?: string[] }>(override?.fixed)) {
+    busy.push({ start: toMinutes(f.start), end: toMinutes(f.end), title: f.title, steps: f.steps?.length ? f.steps : undefined })
+  }
   const shifts = r
     ? [[r.start, r.end], [r.start2, r.end2]]
         .filter((p): p is [string, string] => !!p[0] && !!p[1])
