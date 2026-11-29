@@ -1,7 +1,7 @@
 // Self-check for lib/plan.ts. Run: node scripts/plan-check.mjs
 // Node 24 strips the TypeScript types itself; no test framework needed.
 import assert from 'node:assert/strict'
-import { buildDay, LIGHTS_OUT, WAKE } from '../lib/plan.ts'
+import { buildDay, LIGHTS_OUT, WAKE, pickDateNight } from '../lib/plan.ts'
 
 const h = (hh, mm = 0) => hh * 60 + mm
 
@@ -85,6 +85,19 @@ function invariants(name, { blocks }) {
   const pub = day.blocks.filter(b => b.title === 'YouTube: publish video B')
   assert.equal(pub.length, 1, 'exactly one publish block')
   assert.deepEqual(pub[0].steps, ['new'])
+}
+
+// Date night: an evening she's off, weekends first; no schedule = no pick.
+{
+  const dinner = [{ start: h(16), end: h(21) }]
+  const lunch = [{ start: h(10, 30), end: h(14, 30) }]
+  const week = (shifts) => shifts.map((s, i) => ({ date: `d${i}`, dow: (i + 1) % 7, shifts: s }))
+  // Mon..Sun
+  assert.equal(pickDateNight(week([[], dinner, dinner, dinner, [], dinner, dinner])), 'd4', 'Friday off wins')
+  assert.equal(pickDateNight(week([[], dinner, dinner, dinner, dinner, [], dinner])), 'd5', 'Saturday next')
+  assert.equal(pickDateNight(week([dinner, dinner, dinner, dinner, dinner, dinner, lunch])), 'd6', 'lunch-only Sunday counts')
+  assert.equal(pickDateNight(week([[], [], [], [], [], [], []])), null, 'no schedule, no pick')
+  assert.equal(pickDateNight(week([[], dinner, dinner, dinner, [], dinner, dinner]), ['d4']), 'd0', 'skips a day off')
 }
 
 console.log('plan-check: all passed')

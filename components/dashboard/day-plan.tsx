@@ -1,13 +1,13 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { ChevronDown } from 'lucide-react'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, gte, lte } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { dayOverrides, daysOff, deliveryShifts, splitDays, splitExercises } from '@/lib/db/schema'
 import { getCalendarEvents, calendarConfigured } from '@/lib/calendar'
 import { isUnlocked } from '@/lib/auth'
-import { buildDay, clock, GYM_DOWS, toMinutes, type Area, type ExtraBlock } from '@/lib/plan'
-import { todayString, todayDow, hmInAppTz, cn } from '@/lib/utils'
+import { buildDay, clock, DATE_NIGHT, GYM_DOWS, pickDateNight, toMinutes, type Area, type ExtraBlock } from '@/lib/plan'
+import { todayString, todayDow, hmInAppTz, getWeekStart, shiftDays, cn } from '@/lib/utils'
 
 const DOT: Record<Area, string> = {
   fixed: 'bg-sky-400',
@@ -27,10 +27,13 @@ export async function DayPlan() {
   const dow = todayDow()
   const unlocked = await isUnlocked()
 
-  const [days, shiftRows, offRows, overrideRows] = await Promise.all([
+  // The whole week (Mon–Sun) of shifts and days off: date night is picked from it.
+  const weekStart = getWeekStart(today)
+  const weekEnd = shiftDays(weekStart, 6)
+  const [days, weekShifts, weekOff, overrideRows] = await Promise.all([
     db.select().from(splitDays).orderBy(asc(splitDays.dayOrder)),
-    unlocked ? db.select().from(deliveryShifts).where(eq(deliveryShifts.date, today)) : [],
-    unlocked ? db.select().from(daysOff).where(eq(daysOff.date, today)) : [],
+    unlocked ? db.select().from(deliveryShifts).where(and(gte(deliveryShifts.date, weekStart), lte(deliveryShifts.date, weekEnd))) : [],
+    unlocked ? db.select().from(daysOff).where(and(gte(daysOff.date, weekStart), lte(daysOff.date, weekEnd))) : [],
     unlocked ? db.select().from(dayOverrides).where(eq(dayOverrides.date, today)) : [],
   ])
   const override = overrideRows[0]
@@ -38,7 +41,7 @@ export async function DayPlan() {
     try { return json ? JSON.parse(json) : [] } catch { return [] }
   }
 
-  if (offRows.length) {
+  if (weekOff.some(o => o.date === today)) {
     return (
       <section>
         <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Today&apos;s plan</h2>
@@ -74,19 +77,25 @@ export async function DayPlan() {
     }
   }
 
-  const r = shiftRows[0]
+  const pairs = (row: (typeof weekShifts)[number] | undefined) => row
+    ? [[row.start, row.end], [row.start2, row.end2]]
+        .filter((p): p is [string, string] => !!p[0] && !!p[1])
+        .map(([s, e]) => ({ start: toMinutes(s), end: toMinutes(e) }))
+    : []
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = shiftDays(weekStart, i)
+    return { date, dow: (i + 1) % 7, shifts: pairs(weekShifts.find(w => w.date === date)) }
+  })
+  const dateNight = pickDateNight(week, weekOff.map(o => o.date)) === today
+  if (dateNight) busy.push({ start: DATE_NIGHT.start, end: DATE_NIGHT.end, title: DATE_NIGHT.title, steps: DATE_NIGHT.steps })
   // Set-time blocks for this date (date night) behave like calendar events.
   for (const f of parse<{ title: string; start: string; end: string; steps?: string[] }>(override?.fixed)) {
     busy.push({ start: toMinutes(f.start), end: toMinutes(f.end), title: f.title, steps: f.steps?.length ? f.steps : undefined })
   }
-  const shifts = r
-    ? [[r.start, r.end], [r.start2, r.end2]]
-        .filter((p): p is [string, string] => !!p[0] && !!p[1])
-        .map(([s, e]) => ({ start: toMinutes(s), end: toMinutes(e) }))
-    : []
+  const shifts = pairs(weekShifts.find(w => w.date === today))
   const { blocks, skipped } = buildDay({
     dow, busy, shifts, gymDay,
-    remove: parse<string>(override?.remove),
+    remove: [...parse<string>(override?.remove), ...(dateNight ? ['Dinner'] : [])],
     add: parse<ExtraBlock>(override?.add),
   })
   // Gym block: the day's actual exercises from the split on Body.

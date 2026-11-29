@@ -311,6 +311,34 @@ export function buildDay(input: PlanInput): { blocks: Block[]; skipped: string[]
   return { blocks: placed, skipped }
 }
 
+// ── Date night ──
+// Picked from Kayd's schedule: an evening she isn't working (no shift, or only
+// a lunch shift that ends by 5 PM). Weekend evenings first. A week with no
+// shifts entered yet gets no pick, since she might be working.
+export const DATE_NIGHT = {
+  title: 'Date night with Kayd',
+  start: h(18),
+  end: h(22, 30),
+  steps: ["She's off tonight, so are you.", 'Dinner out or cook together. Her pick.', 'Phones away.'],
+}
+const DATE_NIGHT_ORDER = [5, 6, 0, 4, 3, 2, 1] // Fri, Sat, Sun, then weekdays
+
+export interface WeekDay {
+  date: string
+  dow: number
+  shifts: { start: number; end: number }[]
+}
+
+export function pickDateNight(week: WeekDay[], skip: string[] = []): string | null {
+  if (!week.some(d => d.shifts.length)) return null
+  const eveningFree = (d: WeekDay) => d.shifts.every(s => s.end > s.start && s.end <= h(17))
+  for (const dow of DATE_NIGHT_ORDER) {
+    const d = week.find(x => x.dow === dow)
+    if (d && !skip.includes(d.date) && eveningFree(d)) return d.date
+  }
+  return null
+}
+
 export function toMinutes(hhmm: string): number {
   const [hh, mm] = hhmm.split(':').map(Number)
   return hh * 60 + (mm || 0)

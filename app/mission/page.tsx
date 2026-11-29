@@ -6,6 +6,7 @@ import { books, chessRatings, deliveryShifts, incomeEntries, userStats, ytSubs }
 import { isUnlocked } from '@/lib/auth'
 import { GOAL, START, DEADLINE, STREAMS, STREAM_LABEL, CHESS_LADDER, SUBS_LADDER, daysBetween, usd, type Stream } from '@/lib/mission'
 import { todayString, getWeekStart, shiftDays, cn } from '@/lib/utils'
+import { pickDateNight, toMinutes } from '@/lib/plan'
 import { PageHeader } from '@/components/ui/page-header'
 import {
   IncomeForm, DeleteIncomeButton, ShiftsEditor, FinishBookButton, AddBookForm, RemoveBookButton, NumberLogForm,
@@ -86,6 +87,13 @@ export default async function MissionPage() {
   // ── Chess ──
   const latest = ratings[0]?.rating ?? null
   const next = CHESS_LADDER.find(m => m.by >= today && (latest === null || latest < m.rating)) ?? CHESS_LADDER.at(-1)!
+
+  // ── Date night: this week's evening she's off ──
+  const dateNight = pickDateNight(shiftRows.slice(0, 7).map((r, i) => ({
+    date: r.date,
+    dow: (i + 1) % 7,
+    shifts: [[r.start, r.end], [r.start2, r.end2]].filter(p => p[0] && p[1]).map(([s, e]) => ({ start: toMinutes(s), end: toMinutes(e) })),
+  })))
 
   // ── YouTube ──
   const subsNow = subs[0]?.subs ?? null
@@ -177,6 +185,10 @@ export default async function MissionPage() {
           <p className="text-xs text-zinc-500 mb-3">
             Driving fits inside her shift, skips anything on your calendar, and ends 30 minutes early so you&apos;re home first.
             Send the schedule each week and you get the full plan (areas, weather, events) back from Delivery HQ.
+          </p>
+          <p className="text-xs text-zinc-400 mb-3">
+            Date night: <span className="font-semibold text-rose-300">{dateNight ? label(dateNight) : 'needs her schedule'}</span>
+            <span className="text-zinc-600"> · picked from an evening she&apos;s off, weekends first</span>
           </p>
           <ShiftsEditor rows={shiftRows} />
         </Card>
