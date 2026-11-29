@@ -164,8 +164,8 @@ export default async function MissionPage() {
             </div>
             <TeslaForm />
             <p className="text-[11px] leading-relaxed text-zinc-600">
-              Buy when this is full and three months in a row covered bills plus the car (~$700/mo) with money left for ads.
-              Check it has HW4 for self-driving.
+              Buy when this is full and three months in a row covered bills plus the car (~$950/mo with insurance and
+              self-driving) with money left for ads. Get an insurance quote, delivery coverage included, before you order.
             </p>
           </Card>
         </section>
