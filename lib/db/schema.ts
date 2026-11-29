@@ -85,6 +85,8 @@ export const userStats = sqliteTable('user_stats', {
   briefingTime: text('briefing_time'),        // "HH:MM" — morning briefing push, null = off
   eventLeadMinutes: integer('event_lead_minutes').notNull().default(30),
   monthlyBills: real('monthly_bills'),      // private: what the month has to cover
+  teslaTarget: real('tesla_target'),        // private: down-payment goal
+  teslaSaved: real('tesla_saved'),          // private: put aside so far
   assignmentAlertHours: integer('assignment_alert_hours').notNull().default(24),
   createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
 })

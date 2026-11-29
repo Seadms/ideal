@@ -13,13 +13,13 @@
 //          daysOff?: [{ date, off }],
 //          overrides?: [{ date, gym?: 0–4, remove?: [title], add?: [{ title, minutes, min?, steps }],
 //                        fixed?: [{ title, start, end, steps? }] }],
-//          bills?: number, subs?: { count, date? } }
+//          bills?: number, subs?: { count, date? }, tesla?: { target?, add? } }
 
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { timingSafeEqual } from 'crypto'
 import { initDb } from '@/lib/db'
-import { logSubs, startReading, writeBills, writeDaysOff, writeOverrides, writeShifts, type OverrideInput, type ShiftInput } from '@/lib/mission-store'
+import { addTeslaSaved, logSubs, startReading, writeBills, writeTeslaTarget, writeDaysOff, writeOverrides, writeShifts, type OverrideInput, type ShiftInput } from '@/lib/mission-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +47,7 @@ export async function POST(request: Request) {
     overrides?: OverrideInput[]
     bills?: number
     subs?: { count: number; date?: string }
+    tesla?: { target?: number; add?: number }
   }
   try {
     body = await request.json()
@@ -61,8 +62,10 @@ export async function POST(request: Request) {
   const overridesSaved = Array.isArray(body.overrides) ? await writeOverrides(body.overrides) : 0
   const billsSaved = typeof body.bills === 'number' ? await writeBills(body.bills) : false
   const subsSaved = body.subs ? await logSubs(Number(body.subs.count), body.subs.date) : false
+  const teslaSaved = typeof body.tesla?.target === 'number' ? await writeTeslaTarget(body.tesla.target) : false
+  const teslaAdded = typeof body.tesla?.add === 'number' ? await addTeslaSaved(body.tesla.add) : false
 
   revalidatePath('/')
   revalidatePath('/mission')
-  return NextResponse.json({ ok: true, shiftsSaved, daysOffSaved, overridesSaved, billsSaved, subsSaved, reading: readingId ? body.reading?.title : null })
+  return NextResponse.json({ ok: true, shiftsSaved, daysOffSaved, overridesSaved, billsSaved, subsSaved, teslaSaved, teslaAdded, reading: readingId ? body.reading?.title : null })
 }

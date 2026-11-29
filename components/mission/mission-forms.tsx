@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { Trash2 } from 'lucide-react'
-import { addIncome, deleteIncome, saveShifts, finishBook, addBook, removeQueuedBook, logChessRating, logYtSubs } from '@/lib/actions/mission'
+import { addIncome, deleteIncome, saveShifts, finishBook, addBook, removeQueuedBook, logChessRating, logYtSubs, putAsideForTesla } from '@/lib/actions/mission'
 import { STREAMS, STREAM_LABEL } from '@/lib/mission'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/input'
@@ -44,6 +44,21 @@ export function IncomeForm({ today }: { today: string }) {
   )
 }
 
+export function TeslaForm() {
+  const [isPending, start] = useTransition()
+  const [amount, setAmount] = useState('')
+  return (
+    <form className="flex gap-2" onSubmit={e => {
+      e.preventDefault()
+      start(async () => { const r = await putAsideForTesla(Number(amount)); if (r.ok) setAmount('') })
+    }}>
+      <Input type="number" inputMode="decimal" step="0.01" placeholder="$ put aside (− to take out)" required
+        value={amount} onChange={e => setAmount(e.target.value)} className="flex-1" aria-label="Tesla fund amount" />
+      <Button type="submit" size="sm" disabled={isPending || !amount}>Add</Button>
+    </form>
+  )
+}
+
 export function DeleteIncomeButton({ id }: { id: string }) {
   const [isPending, start] = useTransition()
   return (
@@ -70,7 +85,7 @@ export function ShiftsEditor({ rows }: { rows: ShiftRow[] }) {
     setState(s => s.map((r, j) => (j === i ? { ...r, [key]: value } : r)))
   }
   const pair = (r: ShiftRow, i: number, a: TimeKey, b: TimeKey, name: string) => (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <Input type="time" value={r[a]} onChange={e => set(i, a, e.target.value)} className="h-8 text-xs" aria-label={`${r.label} ${name} start`} />
       <span className="text-zinc-700">–</span>
       <Input type="time" value={r[b]} onChange={e => set(i, b, e.target.value)} className="h-8 text-xs" aria-label={`${r.label} ${name} end`} />
@@ -82,7 +97,7 @@ export function ShiftsEditor({ rows }: { rows: ShiftRow[] }) {
       <div className="divide-y divide-zinc-800/60">
         {state.map((r, i) => (
           <div key={r.date} className="flex items-start gap-2 py-1.5">
-            <span className="w-24 shrink-0 pt-2 text-xs text-zinc-400">{r.label}</span>
+            <span className="w-[4.75rem] shrink-0 pt-2 text-xs text-zinc-400 sm:w-24">{r.label}</span>
             <div className="min-w-0 flex-1 space-y-1.5">
               {pair(r, i, 'start', 'end', 'shift')}
               {r.start2 || r.end2 || doubles.includes(r.date)

@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { books, dayOverrides, daysOff, deliveryShifts, userStats, ytSubs } from '@/lib/db/schema'
 import type { ExtraBlock } from '@/lib/plan'
@@ -88,6 +88,21 @@ export async function writeBills(amount: number) {
   if (!(amount >= 0 && amount < 1_000_000)) return false
   await db.insert(userStats).values({ id: 1, monthlyBills: amount })
     .onConflictDoUpdate({ target: userStats.id, set: { monthlyBills: amount } })
+  return true
+}
+
+export async function writeTeslaTarget(amount: number) {
+  if (!(amount > 0 && amount < 1_000_000)) return false
+  await db.insert(userStats).values({ id: 1, teslaTarget: amount })
+    .onConflictDoUpdate({ target: userStats.id, set: { teslaTarget: amount } })
+  return true
+}
+
+// Put money aside (or take it back out with a negative amount). Never below 0.
+export async function addTeslaSaved(amount: number) {
+  if (!(Math.abs(amount) > 0 && Math.abs(amount) < 1_000_000)) return false
+  await db.insert(userStats).values({ id: 1, teslaSaved: Math.max(0, amount) })
+    .onConflictDoUpdate({ target: userStats.id, set: { teslaSaved: sql`max(0, coalesce(${userStats.teslaSaved}, 0) + ${amount})` } })
   return true
 }
 

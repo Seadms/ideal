@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { asc, desc, gte, and, lte } from 'drizzle-orm'
-import { Lock, Target, Car, BookOpen, Crown, ChevronRight, Youtube } from 'lucide-react'
+import { Lock, Target, Car, BookOpen, Crown, ChevronRight, Youtube, Zap } from 'lucide-react'
 import { db, initDb } from '@/lib/db'
 import { books, chessRatings, deliveryShifts, incomeEntries, userStats, ytSubs } from '@/lib/db/schema'
 import { isUnlocked } from '@/lib/auth'
@@ -9,7 +9,7 @@ import { todayString, getWeekStart, shiftDays, cn } from '@/lib/utils'
 import { pickDateNight, toMinutes } from '@/lib/plan'
 import { PageHeader } from '@/components/ui/page-header'
 import {
-  IncomeForm, DeleteIncomeButton, ShiftsEditor, FinishBookButton, AddBookForm, RemoveBookButton, NumberLogForm,
+  IncomeForm, DeleteIncomeButton, ShiftsEditor, TeslaForm, FinishBookButton, AddBookForm, RemoveBookButton, NumberLogForm,
 } from '@/components/mission/mission-forms'
 
 export const dynamic = 'force-dynamic'
@@ -53,7 +53,7 @@ export default async function MissionPage() {
     db.select().from(books).orderBy(asc(books.queueOrder)),
     db.select().from(chessRatings).orderBy(desc(chessRatings.date), desc(chessRatings.id)),
     db.select().from(ytSubs).orderBy(desc(ytSubs.date), desc(ytSubs.id)),
-    db.select({ bills: userStats.monthlyBills }).from(userStats).limit(1),
+    db.select({ bills: userStats.monthlyBills, teslaTarget: userStats.teslaTarget, teslaSaved: userStats.teslaSaved }).from(userStats).limit(1),
   ])
 
   // ── Money ──
@@ -104,6 +104,11 @@ export default async function MissionPage() {
   const earnedThisMonth = income.filter(e => e.date.startsWith(month)).reduce((s, e) => s + e.amount, 0)
   const billsPct = bills ? Math.min(100, (earnedThisMonth / bills) * 100) : 0
 
+  // ── Tesla fund ──
+  const teslaTarget = stats[0]?.teslaTarget ?? null
+  const teslaSaved = stats[0]?.teslaSaved ?? 0
+  const teslaPct = teslaTarget ? Math.min(100, (teslaSaved / teslaTarget) * 100) : 0
+
   return (
     <div className="space-y-7">
       <PageHeader title="Mission" ghost="$1M" sub="First million by Nov 30, 2027." />
@@ -146,6 +151,26 @@ export default async function MissionPage() {
       </Card>
 
       {/* Streams */}
+      {teslaTarget !== null && (
+        <section>
+          <Heading icon={Zap}>Tesla fund</Heading>
+          <Card className="space-y-3">
+            <div className="flex items-baseline justify-between">
+              <p className="font-display text-3xl font-bold tabular-nums text-zinc-100">{usd(teslaSaved)}</p>
+              <p className="text-xs text-zinc-500">of <span className="font-semibold tabular-nums text-zinc-300">{usd(teslaTarget)}</span> down payment</p>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+              <div className="h-full rounded-full bg-red-400" style={{ width: `${teslaPct}%` }} />
+            </div>
+            <TeslaForm />
+            <p className="text-[11px] leading-relaxed text-zinc-600">
+              Buy when this is full and three months in a row covered bills plus the car (~$700/mo) with money left for ads.
+              Check it has HW4 for self-driving.
+            </p>
+          </Card>
+        </section>
+      )}
+
       <section>
         <Heading icon={Target}>By stream</Heading>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">

@@ -373,6 +373,8 @@ async function doInitDb() {
     `ALTER TABLE delivery_shifts ADD COLUMN start2 TEXT`,
     `ALTER TABLE delivery_shifts ADD COLUMN end2 TEXT`,
     `ALTER TABLE user_stats ADD COLUMN monthly_bills REAL`,
+    `ALTER TABLE user_stats ADD COLUMN tesla_target REAL`,
+    `ALTER TABLE user_stats ADD COLUMN tesla_saved REAL`,
     `ALTER TABLE day_overrides ADD COLUMN fixed_blocks TEXT`,
   ]
   for (const stmt of migrations) {
