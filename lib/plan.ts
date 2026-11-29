@@ -279,6 +279,7 @@ export function buildDay(input: PlanInput): { blocks: Block[]; skipped: string[]
           'Both apps on: DoorDash + Uber Eats.',
           'Your rule: $2+ per total mile (pickup + drop-off), and still worth the minutes.',
           'Accept one → pause the other app.',
+          'Parked waiting for an order? Phone work: studio replies, Etsy messages, YouTube comments. Never while moving.',
           'This block ends 30 min before Kayd does, so you\'re home first.',
           'After: log the pay on Mission (Delivery).',
           'Month\'s bills covered (Mission)? Then extra hours go to the studio, not the car.',
