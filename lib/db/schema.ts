@@ -302,6 +302,11 @@ export const deliveryShifts = sqliteTable('delivery_shifts', {
   end2: text('end2'),
 })
 
+// Dates with nothing planned. Private: read only for an unlocked session.
+export const daysOff = sqliteTable('days_off', {
+  date: text('date').primaryKey(),       // YYYY-MM-DD
+})
+
 export const incomeEntries = sqliteTable('income_entries', {
   id: text('id').primaryKey(),
   date: text('date').notNull(),          // YYYY-MM-DD the money landed

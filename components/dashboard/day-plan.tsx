@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ChevronDown } from 'lucide-react'
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { deliveryShifts, splitDays, splitExercises } from '@/lib/db/schema'
+import { daysOff, deliveryShifts, splitDays, splitExercises } from '@/lib/db/schema'
 import { getCalendarEvents, calendarConfigured } from '@/lib/calendar'
 import { isUnlocked } from '@/lib/auth'
 import { buildDay, clock, GYM_DOWS, toMinutes, type Area } from '@/lib/plan'
@@ -27,10 +27,23 @@ export async function DayPlan() {
   const dow = todayDow()
   const unlocked = await isUnlocked()
 
-  const [days, shiftRows] = await Promise.all([
+  const [days, shiftRows, offRows] = await Promise.all([
     db.select().from(splitDays).orderBy(asc(splitDays.dayOrder)),
     unlocked ? db.select().from(deliveryShifts).where(eq(deliveryShifts.date, today)) : [],
+    unlocked ? db.select().from(daysOff).where(eq(daysOff.date, today)) : [],
   ])
+
+  if (offRows.length) {
+    return (
+      <section>
+        <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Today&apos;s plan</h2>
+        <div className="rounded-xl border border-zinc-900 bg-zinc-900/30 px-4 py-6 text-center">
+          <p className="text-sm font-semibold text-zinc-100">Day off</p>
+          <p className="mt-1 text-xs text-zinc-500">Nothing scheduled. Enjoy it.</p>
+        </div>
+      </section>
+    )
+  }
 
   const gi = GYM_DOWS.indexOf(dow)
   const gymDay = gi >= 0 ? (days[gi]?.name ?? `Day ${gi + 1}`) : null

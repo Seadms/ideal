@@ -272,6 +272,9 @@ async function doInitDb() {
       start TEXT NOT NULL,
       end TEXT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS days_off (
+      date TEXT PRIMARY KEY
+    )`,
     `CREATE TABLE IF NOT EXISTS income_entries (
       id TEXT PRIMARY KEY,
       date TEXT NOT NULL,

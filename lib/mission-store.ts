@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { books, deliveryShifts } from '@/lib/db/schema'
+import { books, daysOff, deliveryShifts } from '@/lib/db/schema'
 import { todayString } from '@/lib/utils'
 
 // Writes shared by the Mission page's server actions (session cookie) and
@@ -31,6 +31,18 @@ export async function writeShifts(entries: ShiftInput[]): Promise<number> {
     }
   }
   return saved
+}
+
+// Mark dates as days off (nothing planned) or back to normal.
+export async function writeDaysOff(entries: { date: string; off: boolean }[]): Promise<number> {
+  let n = 0
+  for (const e of entries.slice(0, 31)) {
+    if (!DATE.test(e.date)) continue
+    if (e.off) await db.insert(daysOff).values({ date: e.date }).onConflictDoNothing()
+    else await db.delete(daysOff).where(eq(daysOff.date, e.date))
+    n++
+  }
+  return n
 }
 
 // Make `book` the one being read now. The book it replaces goes back to the
