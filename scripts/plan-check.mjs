@@ -67,4 +67,24 @@ function invariants(name, { blocks }) {
   assert.ok(day.skipped.every(t => t.startsWith('Roblox')), `double dropped ${day.skipped}`)
 }
 
+// One-off changes: a removed block is gone, an added one is placed.
+{
+  const add = [{ title: 'YouTube: record video A', minutes: 120, min: 90, steps: ['x'] }]
+  const day = buildDay({ dow: 2, busy: [], shifts: [{ start: h(16), end: h(21) }], gymDay: 'Day 1 — Push',
+    remove: ['YouTube: voiceover video A', 'Roblox: Deep Sea build'], add })
+  invariants('override', day)
+  assert.ok(day.blocks.some(b => b.title === 'YouTube: record video A'), 'added block placed')
+  assert.ok(!day.blocks.some(b => b.title === 'YouTube: voiceover video A'), 'removed block gone')
+  assert.ok(day.blocks.some(b => b.title === 'Gym: Day 1 — Push'), 'gym kept')
+}
+
+// Replacing a block with a same-named one (new steps) keeps the new one.
+{
+  const add = [{ title: 'YouTube: publish video B', minutes: 20, steps: ['new'] }]
+  const day = buildDay({ dow: 6, busy: [], shifts: [], gymDay: null, remove: ['YouTube: publish video B'], add })
+  const pub = day.blocks.filter(b => b.title === 'YouTube: publish video B')
+  assert.equal(pub.length, 1, 'exactly one publish block')
+  assert.deepEqual(pub[0].steps, ['new'])
+}
+
 console.log('plan-check: all passed')

@@ -272,6 +272,12 @@ async function doInitDb() {
       start TEXT NOT NULL,
       end TEXT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS day_overrides (
+      date TEXT PRIMARY KEY,
+      gym INTEGER,
+      remove TEXT,
+      add TEXT
+    )`,
     `CREATE TABLE IF NOT EXISTS days_off (
       date TEXT PRIMARY KEY
     )`,

@@ -10,13 +10,14 @@
 //
 //   GET  → 204 if the secret is right (an auth check that touches nothing)
 //   POST { shifts?: [{ date, start, end, start2?, end2? }], reading?: { title, author?, kind? },
-//          daysOff?: [{ date, off }] }
+//          daysOff?: [{ date, off }],
+//          overrides?: [{ date, gym?: 0–4, remove?: [title], add?: [{ title, minutes, min?, steps }] }] }
 
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { timingSafeEqual } from 'crypto'
 import { initDb } from '@/lib/db'
-import { startReading, writeDaysOff, writeShifts, type ShiftInput } from '@/lib/mission-store'
+import { startReading, writeDaysOff, writeOverrides, writeShifts, type OverrideInput, type ShiftInput } from '@/lib/mission-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +42,7 @@ export async function POST(request: Request) {
     shifts?: ShiftInput[]
     reading?: { title: string; author?: string; kind?: string }
     daysOff?: { date: string; off: boolean }[]
+    overrides?: OverrideInput[]
   }
   try {
     body = await request.json()
@@ -52,8 +54,9 @@ export async function POST(request: Request) {
   const shiftsSaved = Array.isArray(body.shifts) ? await writeShifts(body.shifts) : 0
   const readingId = body.reading?.title ? await startReading(body.reading) : null
   const daysOffSaved = Array.isArray(body.daysOff) ? await writeDaysOff(body.daysOff) : 0
+  const overridesSaved = Array.isArray(body.overrides) ? await writeOverrides(body.overrides) : 0
 
   revalidatePath('/')
   revalidatePath('/mission')
-  return NextResponse.json({ ok: true, shiftsSaved, daysOffSaved, reading: readingId ? body.reading?.title : null })
+  return NextResponse.json({ ok: true, shiftsSaved, daysOffSaved, overridesSaved, reading: readingId ? body.reading?.title : null })
 }

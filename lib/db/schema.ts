@@ -302,6 +302,16 @@ export const deliveryShifts = sqliteTable('delivery_shifts', {
   end2: text('end2'),
 })
 
+// One-off changes to a date's plan, written by Claude when the week gets
+// rearranged. gym: 1–4 = that split day, 0 = rest, null = the usual. remove and
+// add are JSON (template titles to drop, blocks to fit in).
+export const dayOverrides = sqliteTable('day_overrides', {
+  date: text('date').primaryKey(),       // YYYY-MM-DD
+  gym: integer('gym'),
+  remove: text('remove'),
+  add: text('add'),
+})
+
 // Dates with nothing planned. Private: read only for an unlocked session.
 export const daysOff = sqliteTable('days_off', {
   date: text('date').primaryKey(),       // YYYY-MM-DD

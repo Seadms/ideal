@@ -30,6 +30,16 @@ export interface PlanInput {
   busy: { start: number; end: number; title: string }[]
   shifts: { start: number; end: number }[] // Kayd's shifts today (two on a double)
   gymDay: string | null // split day name on gym days
+  // One-off changes for this date (moving work around a day off):
+  remove?: string[] // template titles to leave out
+  add?: ExtraBlock[] // blocks to fit in, ahead of the weekly build blocks
+}
+
+export interface ExtraBlock {
+  title: string
+  minutes: number
+  min?: number
+  steps: string[]
 }
 
 interface Template {
@@ -41,6 +51,7 @@ interface Template {
   from: number // preferred window
   to: number
   earliest?: number // may slide back this far when the window is taken
+  added?: boolean // one-off block for this date; `remove` never drops it
 }
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
@@ -165,7 +176,7 @@ const DAILY: Extra[] = [
   ] },
 ]
 
-function template(dow: number, gymDay: string | null): Template[] {
+function template(dow: number, gymDay: string | null, add: ExtraBlock[] = []): Template[] {
   const t: Template[] = [
     { title: 'Morning routine + breakfast', area: 'self', minutes: 30, from: WAKE, to: h(9), steps: [
       'Make the bed.',
@@ -216,6 +227,7 @@ function template(dow: number, gymDay: string | null): Template[] {
       'Before: banana + yogurt, beetroot, creatine.',
     ] })
   }
+  for (const e of add) t.push({ ...e, area: 'money', from: h(9), to: h(21), added: true })
   // After the gym (training wins a tight day). Daily small jobs go early (7:45 is free); the build blocks go in the workday.
   for (const e of DAILY) t.push({ ...e, area: 'money', from: h(7, 45), to: h(21, 30) })
   for (const e of WEEK[dow]) t.push({ ...e, area: 'money', from: h(9), to: h(21) })
@@ -273,7 +285,8 @@ export function buildDay(input: PlanInput): { blocks: Block[]; skipped: string[]
   }
 
   const skipped: string[] = []
-  for (const t of template(input.dow, input.gymDay)) {
+  const list = template(input.dow, input.gymDay, input.add).filter(t => t.added || !input.remove?.includes(t.title))
+  for (const t of list) {
     let block: Block | null = null
     for (const m of t.min ? [t.minutes, t.min] : [t.minutes]) {
       // Forward through the preferred window, then backward toward `earliest`.

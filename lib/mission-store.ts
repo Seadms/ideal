@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto'
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { books, daysOff, deliveryShifts } from '@/lib/db/schema'
+import { books, dayOverrides, daysOff, deliveryShifts } from '@/lib/db/schema'
+import type { ExtraBlock } from '@/lib/plan'
 import { todayString } from '@/lib/utils'
 
 // Writes shared by the Mission page's server actions (session cookie) and
@@ -40,6 +41,38 @@ export async function writeDaysOff(entries: { date: string; off: boolean }[]): P
     if (!DATE.test(e.date)) continue
     if (e.off) await db.insert(daysOff).values({ date: e.date }).onConflictDoNothing()
     else await db.delete(daysOff).where(eq(daysOff.date, e.date))
+    n++
+  }
+  return n
+}
+
+export type OverrideInput = { date: string; gym?: number | null; remove?: string[]; add?: ExtraBlock[] }
+
+const str = (v: unknown, max: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= max
+
+// Replace a date's one-off plan changes. Nothing left to change = row deleted.
+export async function writeOverrides(entries: OverrideInput[]): Promise<number> {
+  let n = 0
+  for (const e of entries.slice(0, 31)) {
+    if (!DATE.test(e.date)) continue
+    const gym = Number.isInteger(e.gym) && e.gym! >= 0 && e.gym! <= 4 ? e.gym! : null
+    const remove = (Array.isArray(e.remove) ? e.remove : []).filter(t => str(t, 80)).slice(0, 20)
+    const add = (Array.isArray(e.add) ? e.add : [])
+      .filter(b => b && str(b.title, 80) && Number.isInteger(b.minutes) && b.minutes >= 5 && b.minutes <= 240)
+      .slice(0, 8)
+      .map(b => ({
+        title: b.title.trim(),
+        minutes: b.minutes,
+        ...(Number.isInteger(b.min) && b.min! >= 5 && b.min! <= b.minutes ? { min: b.min } : {}),
+        steps: (Array.isArray(b.steps) ? b.steps : []).filter(s => str(s, 200)).slice(0, 12),
+      }))
+    if (gym === null && !remove.length && !add.length) {
+      await db.delete(dayOverrides).where(eq(dayOverrides.date, e.date))
+    } else {
+      const row = { gym, remove: JSON.stringify(remove), add: JSON.stringify(add) }
+      await db.insert(dayOverrides).values({ date: e.date, ...row })
+        .onConflictDoUpdate({ target: dayOverrides.date, set: row })
+    }
     n++
   }
   return n

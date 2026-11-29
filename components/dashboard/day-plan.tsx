@@ -3,10 +3,10 @@ import Link from 'next/link'
 import { ChevronDown } from 'lucide-react'
 import { asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { daysOff, deliveryShifts, splitDays, splitExercises } from '@/lib/db/schema'
+import { dayOverrides, daysOff, deliveryShifts, splitDays, splitExercises } from '@/lib/db/schema'
 import { getCalendarEvents, calendarConfigured } from '@/lib/calendar'
 import { isUnlocked } from '@/lib/auth'
-import { buildDay, clock, GYM_DOWS, toMinutes, type Area } from '@/lib/plan'
+import { buildDay, clock, GYM_DOWS, toMinutes, type Area, type ExtraBlock } from '@/lib/plan'
 import { todayString, todayDow, hmInAppTz, cn } from '@/lib/utils'
 
 const DOT: Record<Area, string> = {
@@ -27,11 +27,16 @@ export async function DayPlan() {
   const dow = todayDow()
   const unlocked = await isUnlocked()
 
-  const [days, shiftRows, offRows] = await Promise.all([
+  const [days, shiftRows, offRows, overrideRows] = await Promise.all([
     db.select().from(splitDays).orderBy(asc(splitDays.dayOrder)),
     unlocked ? db.select().from(deliveryShifts).where(eq(deliveryShifts.date, today)) : [],
     unlocked ? db.select().from(daysOff).where(eq(daysOff.date, today)) : [],
+    unlocked ? db.select().from(dayOverrides).where(eq(dayOverrides.date, today)) : [],
   ])
+  const override = overrideRows[0]
+  const parse = <T,>(json: string | null | undefined): T[] => {
+    try { return json ? JSON.parse(json) : [] } catch { return [] }
+  }
 
   if (offRows.length) {
     return (
@@ -45,7 +50,8 @@ export async function DayPlan() {
     )
   }
 
-  const gi = GYM_DOWS.indexOf(dow)
+  // A moved gym day (override) wins over the weekly Mon/Tue/Thu/Fri pattern.
+  const gi = override?.gym != null ? override.gym - 1 : GYM_DOWS.indexOf(dow)
   const gymDay = gi >= 0 ? (days[gi]?.name ?? `Day ${gi + 1}`) : null
   const exercises = gi >= 0 && days[gi]
     ? await db.select().from(splitExercises).where(eq(splitExercises.splitDayId, days[gi].id)).orderBy(asc(splitExercises.exerciseOrder))
@@ -74,7 +80,11 @@ export async function DayPlan() {
         .filter((p): p is [string, string] => !!p[0] && !!p[1])
         .map(([s, e]) => ({ start: toMinutes(s), end: toMinutes(e) }))
     : []
-  const { blocks, skipped } = buildDay({ dow, busy, shifts, gymDay })
+  const { blocks, skipped } = buildDay({
+    dow, busy, shifts, gymDay,
+    remove: parse<string>(override?.remove),
+    add: parse<ExtraBlock>(override?.add),
+  })
   // Gym block: the day's actual exercises from the split on Body.
   const gym = blocks.find(b => b.area === 'body' && b.title.startsWith('Gym'))
   if (gym && exercises.length) {
