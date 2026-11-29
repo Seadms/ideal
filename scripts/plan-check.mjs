@@ -23,7 +23,7 @@ function invariants(name, { blocks }) {
   const day = buildDay({ dow: 1, busy: [], shifts: [], gymDay: 'Day 1: Push' })
   invariants('monday', day)
   assert.deepEqual(day.skipped, [])
-  for (const t of ['YouTube: record', 'Studio: outreach + replies', 'Gym: Day 1: Push', 'Read', 'Chess'])
+  for (const t of ['YouTube: record video A', 'Roblox: Deep Sea build', 'Etsy: shop check', 'Studio: outreach + replies', 'Gym: Day 1: Push', 'Read', 'Chess'])
     assert.ok(day.blocks.some(b => b.title === t), `monday missing ${t}`)
 }
 
@@ -57,13 +57,14 @@ function invariants(name, { blocks }) {
   assert.ok(!day.blocks.some(b => b.title.startsWith('Studio: outreach')))
 }
 
-// Lunch + dinner double: two drives, her 2:30–4 break stays free, nothing dropped.
+// Lunch + dinner double: two drives, her 2:30–4 break stays free.
 {
   const day = buildDay({ dow: 3, busy: [], shifts: [{ start: h(10, 30), end: h(14, 30) }, { start: h(16), end: h(21) }], gymDay: null })
   invariants('double', day)
   const drives = day.blocks.filter(b => b.area === 'drive').map(b => [b.start, b.end])
   assert.deepEqual(drives, [[h(10, 30), h(14)], [h(16), h(20, 30)]])
-  assert.deepEqual(day.skipped, [], 'double should drop nothing')
+  // A 7.5-hour driving day has no room for a build block; everything else fits.
+  assert.ok(day.skipped.every(t => t.startsWith('Roblox')), `double dropped ${day.skipped}`)
 }
 
 console.log('plan-check: all passed')

@@ -5,13 +5,15 @@ export const GOAL = 1_000_000
 export const START = '2026-11-30'
 export const DEADLINE = '2027-11-30'
 
-export const STREAMS = ['studio', 'ocean', 'youtube', 'delivery', 'other'] as const
+export const STREAMS = ['studio', 'ocean', 'youtube', 'etsy', 'roblox', 'delivery', 'other'] as const
 export type Stream = (typeof STREAMS)[number]
 
 export const STREAM_LABEL: Record<Stream, string> = {
   studio: 'Web studio',
   ocean: 'Little Ocean',
   youtube: 'YouTube',
+  etsy: 'Etsy',
+  roblox: 'Roblox',
   delivery: 'DoorDash / Uber Eats',
   other: 'Other',
 }

@@ -68,7 +68,7 @@ const DEEP: Record<number, { title: string; steps: string[] }> = {
     ],
   },
   1: {
-    title: 'YouTube: record',
+    title: 'YouTube: record video A',
     steps: [
       'Open the episode\'s RECORDING.md.',
       'Mic test first. Listen back for 10 seconds.',
@@ -94,12 +94,13 @@ const DEEP: Record<number, { title: string; steps: string[] }> = {
     ],
   },
   4: {
-    title: 'YouTube: voiceover + publish',
+    title: 'YouTube: record video B',
     steps: [
-      'Read script.md in one take, same mic as Monday.',
-      'Approve the cut.',
-      'Approve the thumbnail and the 3 Shorts.',
-      'Schedule it live.',
+      "Open the next episode's RECORDING.md.",
+      'Mic test first. Listen back for 10 seconds.',
+      'Start a 45:00 timer per AI. Keep talking, never stop the take.',
+      'Say "clip that" out loud at every good moment, and screenshot anything that would make a thumbnail.',
+      'Everything goes into raw/.',
     ],
   },
   5: {
@@ -119,6 +120,50 @@ const DEEP: Record<number, { title: string; steps: string[] }> = {
     ],
   },
 }
+
+// Everything else in the week, by day, most urgent first (the video steps
+// have a publish date; Roblox takes what's left). Two videos a week (record Mon/Thu,
+// voiceover Tue/Fri, publish Wed/Sat at 4 PM with Shorts the next three days),
+// Roblox builds Mon–Fri, Etsy every day with one new product a week.
+type Extra = Pick<Template, 'title' | 'minutes' | 'min' | 'steps'>
+const ROBLOX: Extra = { title: 'Roblox: Deep Sea build', minutes: 90, min: 60, steps: [
+  'Open dk-studio, rojo serve, connect Studio.',
+  'Take the next item in research/plans/deep-sea-scaleup.md.',
+  'Playtest it before you stop. Commit.',
+] }
+const voiceover = (v: string): Extra => ({ title: `YouTube: voiceover video ${v}`, minutes: 45, min: 30, steps: [
+  'Read script.md in one take, boom mic, same level as the gameplay.',
+  'Approve the cut. Watch the first 30 seconds twice: does it open on action?',
+] })
+const publish = (v: string): Extra => ({ title: `YouTube: publish video ${v}`, minutes: 20, steps: [
+  'Pick the thumbnail: a real in-game moment, no giveaway of the winner.',
+  'Schedule the video for 4:00 PM today.',
+  'Schedule the 3 Shorts for 4:00 PM on the next 3 days.',
+  'Pin the comment.',
+] })
+const WEEK: Record<number, Extra[]> = {
+  0: [],
+  1: [{ title: "Etsy: approve this week's new product", minutes: 20, steps: [
+    'Look at the one new product the shop runs drafted. Approve or kill it.',
+    'Max one new product a week; the rest of the week improves what already sells.',
+  ] }, ROBLOX],
+  2: [voiceover('A'), ROBLOX],
+  3: [publish('A'), ROBLOX],
+  4: [ROBLOX],
+  5: [voiceover('B'), ROBLOX],
+  6: [publish('B')],
+}
+const DAILY: Extra[] = [
+  { title: 'Etsy: shop check', minutes: 15, steps: [
+    'Answer every message. Thank every new buyer.',
+    'Glance at sales and ad spend; anything odd, tell Claude.',
+  ] },
+  { title: 'YouTube: Shorts + comments', minutes: 15, steps: [
+    "Check today's 4 PM Short is scheduled.",
+    'Reply to comments on the newest video.',
+    'At 48 h after a video: CTR, average view, 0:30 retention into growth-log.',
+  ] },
+]
 
 function template(dow: number, gymDay: string | null): Template[] {
   const t: Template[] = [
@@ -171,8 +216,11 @@ function template(dow: number, gymDay: string | null): Template[] {
       'Before: banana + yogurt, beetroot, creatine.',
     ] })
   }
+  // After the gym (training wins a tight day). Daily small jobs go early (7:45 is free); the build blocks go in the workday.
+  for (const e of DAILY) t.push({ ...e, area: 'money', from: h(7, 45), to: h(21, 30) })
+  for (const e of WEEK[dow]) t.push({ ...e, area: 'money', from: h(9), to: h(21) })
   t.push(
-    { title: 'Chess', area: 'mind', minutes: 30, min: 20, from: h(12), to: h(21, 30), steps: [
+    { title: 'Chess', area: 'mind', minutes: 30, min: 20, from: h(12), to: h(21, 30), earliest: h(8), steps: [
       '20 minutes of puzzles.',
       'One 15|10 rapid game.',
       'Every move: what did they just attack? Is anything of mine hanging?',
