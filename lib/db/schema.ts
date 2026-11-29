@@ -308,8 +308,8 @@ export const deliveryShifts = sqliteTable('delivery_shifts', {
 export const dayOverrides = sqliteTable('day_overrides', {
   date: text('date').primaryKey(),       // YYYY-MM-DD
   gym: integer('gym'),
-  remove: text('remove'),
-  add: text('add'),
+  remove: text('remove_titles'),
+  add: text('add_blocks'),
 })
 
 // Dates with nothing planned. Private: read only for an unlocked session.
